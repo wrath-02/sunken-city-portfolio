@@ -1,0 +1,80 @@
+# Sunken City
+
+**A developer portfolio at the bottom of the sea.** You pilot a small yellow submarine through a sunken marble city, and find my skills, projects and work history lying around in it.
+
+![The city gate with the submarine MATSYA-02 waiting in front of it](docs/screenshots/start.jpg)
+
+## What's down there
+
+| | |
+| --- | --- |
+| ![Avenue of stone tablets](docs/screenshots/skills.jpg) | ![Cargo ship and its containers](docs/screenshots/projects.jpg) |
+| **Avenue of tablets.** One skill carved on each stone. | **The shipwreck.** Every container holds a project. |
+| ![Temple with bronze doors](docs/screenshots/experience.jpg) | ![Lit glass habitat](docs/screenshots/about.jpg) |
+| **The temple.** One bronze door for each job. | **The habitat.** Who I am. The power is still on. |
+| ![Beacon in the dark](docs/screenshots/beacon.jpg) | ![Broken notice at the edge of the map](docs/screenshots/no-signal.jpg) |
+| **The beacon.** It still transmits, so you can send me a message. | **Past the beacon.** There is no signal past this depth. VEX, your onboard computer, would like you to turn around. |
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| `W` `A` `S` `D` | Steer |
+| `Space` / `C` | Up / down |
+| `E` | Scan |
+| `L` | Logbook |
+| `Esc` | Close |
+
+Drag to look around. On a phone, the left thumb steers. You can also press **Drive me around** for a guided tour, or jump to any place from the menu.
+
+<img src="docs/screenshots/phone.jpg" width="240" alt="The game on a phone, with a thumb stick and up and down buttons">
+
+In a hurry? `/recruiter` is a plain, printable résumé page that never loads the 3D code.
+
+## Run it
+
+You need Node.js 18 or newer.
+
+```bash
+npm install
+npm run dev       # development server
+npm run build     # type check and production build, into dist/
+npm run preview   # serve the production build
+```
+
+The contact form uses [Web3Forms](https://web3forms.com). Copy `.env.example` to `.env` and add your key. Without one, everything else works and the form shows an error with an email link.
+
+## How it's built
+
+- **React 18, TypeScript and Vite** for the app and the interface.
+- **three.js**, used directly, for the world. The title screen appears first and the 3D code loads behind it.
+- **Zustand** for the state shared between the game and the interface.
+- **No 3D model files.** The city, the submarine and everything alive are generated in code. Signs and carvings are painted onto canvases.
+- **Custom shaders** for the light on the seabed, the swaying weeds and the swimming animals, with ambient occlusion from [N8AO](https://github.com/N8python/n8ao).
+- **It adapts to the machine.** Picture quality steps down by itself if frames are slow, and reduced-motion settings are respected.
+
+```
+src/
+  data/        Skills, projects, jobs and profile: all the content
+  game/
+    engine.ts    Main loop, submarine, camera, autopilot
+    layout.ts    Where everything is, worked out from the data
+    world.ts     The city
+    parts.ts     The submarine and other props
+    kit.ts       Building blocks and painted textures
+    life.ts      Fish, jellyfish and other residents
+    radio.ts     What VEX says
+    sound.ts     Sound effects, made in the browser
+    store.ts     Shared state
+    abyss.ts, aliens.ts, mega.ts    Better found by diving
+  hud/         Menus, panels, logbook, contact form, touch controls
+  recruiter/   The plain résumé page
+```
+
+## Changing the content
+
+Edit the files in `src/data/`. The city makes room by itself: a new skill gets a tablet, a new project gets a container, and a new job gets a door. There is space for about 20 skills, 8 projects and 7 jobs. New jobs go at the top of the list.
+
+## Before this
+
+The previous version was a neon cyberpunk city: [cyber-dev-city-portfolio](https://github.com/wrath-02/cyber-dev-city-portfolio).

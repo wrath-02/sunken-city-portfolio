@@ -1,0 +1,19 @@
+/* Reset shared by the game and the /recruiter page. The game's own look is in hud/hud.css. */
+*, ::before, ::after { box-sizing: border-box; border: 0 solid; }
+html { line-height: 1.5; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+html, body, #root { height: 100%; margin: 0; padding: 0; }
+body { background: #0b2a30; color: #e3f1ea; font-family: 'Alegreya Sans', sans-serif; overflow-x: hidden; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+h1, h2, h3, p, ul { margin: 0; }
+h1, h2, h3 { font-size: inherit; font-weight: inherit; }
+ul { list-style: none; padding: 0; }
+b, strong { font-weight: bolder; }
+a { color: inherit; text-decoration: inherit; }
+button, input, textarea { font: inherit; letter-spacing: inherit; color: inherit; margin: 0; padding: 0; }
+button { background: none; cursor: pointer; }
+img, svg, canvas { display: block; vertical-align: middle; }
+img { max-width: 100%; height: auto; }
+::selection { background: #f0ad22; color: #1c1405; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}

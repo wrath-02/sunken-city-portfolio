@@ -1,0 +1,5 @@
+# https://anshulnexus.vercel.app
+User-agent: *
+Allow: /
+
+Sitemap: https://anshulnexus.vercel.app/sitemap.xml

@@ -1,0 +1,157 @@
+import { skills } from '../data/skills'
+import { projects } from '../data/projects'
+import { experience } from '../data/experience'
+
+/** Single source of truth for where everything is. No three.js in here, so the
+ *  HUD can import it without pulling in the 3D bundle. -z is forward/deeper. */
+export type ZoneId = 'hero' | 'skills' | 'projects' | 'experience' | 'about' | 'contact'
+export type Vec3 = [number, number, number]
+
+const KNOTS: [number, number][] = [
+  [60, 0], [-58, 0], [-90, -16], [-142, -16], [-174, -38],
+  [-232, -38], [-254, -52], [-280, -52], [-314, -82], [-354, -82], [-402, -93], [-470, -98], [-560, -112],
+]
+const smooth = (t: number) => t * t * (3 - 2 * t)
+
+/** past this z there is no signal, and something is hungry */
+export const EDGE = -356
+
+/** seabed level down the middle of the route */
+export function baseFloor(z: number) {
+  if (z >= KNOTS[0][0]) return KNOTS[0][1]
+  for (let i = 1; i < KNOTS.length; i++) {
+    const [za, ya] = KNOTS[i - 1]
+    const [zb, yb] = KNOTS[i]
+    if (z >= zb) return ya + (yb - ya) * smooth((z - za) / (zb - za))
+  }
+  return KNOTS[KNOTS.length - 1][1]
+}
+
+/** half width of the valley: past the edge it closes to a crack, then opens out */
+function valley(z: number) {
+  if (z > EDGE) return 34
+  return z > -402 ? 34 - 17 * smooth((EDGE - z) / (402 + EDGE)) : 17 + 13 * smooth(Math.min(1, (-402 - z) / 34))
+}
+
+/** seabed height anywhere, including dunes and the canyon walls */
+export function floorAt(x: number, z: number) {
+  const side = Math.max(0, Math.abs(x) - 13)
+  const wall = Math.max(0, Math.abs(x) - valley(z))
+  const n = Math.sin(x * 0.13 + z * 0.05) * Math.cos(z * 0.11 - x * 0.04)
+  // the walls fall away behind the wreck, into open black water
+  const open = 1 - smooth(Math.max(0, Math.min(1, (-450 - z) / 16)))
+  const crag = Math.sin(z * 0.21 + x * 0.1) * 1.6 + Math.sin(z * 0.47) * 0.8
+  return (
+    baseFloor(z) + 0.05 * Math.sin(x * 1.3 + z * 0.6) +
+    Math.min(side, 14) * 0.07 * (1 + n) +
+    open * Math.min(wall * 1.5 + (wall > 0 ? crag * Math.min(1, wall / 4) : 0), z > EDGE ? 34 : 34 + Math.min(26, EDGE - z))
+  )
+}
+
+/** what the depth gauge shows */
+export const depthOf = (y: number) => Math.round((16 - y) * 3)
+
+export interface Zone {
+  id: ZoneId
+  name: string
+  holds: string
+  /** arrival spot for the sub and the direction it faces */
+  stop: Vec3
+  heading: number
+  /** zone begins once the sub is past this z */
+  from: number
+  line: string
+}
+
+export const ZONES: Zone[] = [
+  { id: 'hero', name: 'City gate', holds: 'Start', stop: [0, 4, 19], heading: 0, from: 999,
+    line: 'This is VEX, your onboard computer. The city below belongs to Anshul. Everything he has built is still down here.' },
+  { id: 'skills', name: 'Avenue of tablets', holds: 'Skills', stop: [0, 3.6, -7], heading: 0, from: -6,
+    line: 'Twelve stone tablets, one skill on each. Pull up beside any of them and scan it.' },
+  { id: 'projects', name: 'The shipwreck', holds: 'Projects', stop: [-1, -11, -94], heading: 0, from: -72,
+    line: 'Cargo ship, went down fully loaded. Each container holds one of Anshul’s projects.' },
+  { id: 'experience', name: 'The temple', holds: 'Experience', stop: [0, -31, -176], heading: 0, from: -152,
+    line: 'The temple keeps the work record. One bronze door for each job.' },
+  { id: 'about', name: 'The habitat', holds: 'About', stop: [-13, -46, -250], heading: 0.57, from: -230,
+    line: 'Power is still on in there. This is where Anshul lives when he is not shipping code.' },
+  { id: 'contact', name: 'The beacon', holds: 'Contact', stop: [4, -74, -321], heading: 0, from: -292,
+    line: 'End of the line. The beacon still transmits, so you can send Anshul a message. One rule: stay in the light. Past the beacon there is no signal, and the dark out there isn’t empty.' },
+]
+
+/** The sub's clear path through the city; autopilot follows it. */
+export const ROUTE: Vec3[] = [
+  [0, 4, 24], [0, 4, 10], [0, 3.8, -4], [0, 3.8, -20], [0, 3.8, -44], [0, 6, -62], [-1, -4, -78], [-1, -11, -94],
+  [-22, -7, -104], [-25, -6, -122], [-10, -14, -146], [0, -28, -166], [0, -31, -176],
+  [24, -24, -190], [26, -24, -221], [4, -34, -234], [-13, -46, -250],
+  [6, -44, -262], [8, -52, -286], [5, -70, -308], [4, -74, -321],
+]
+
+export type Kind = 'skill' | 'project' | 'job' | 'about' | 'contact' | 'secret' | 'wreck'
+export interface Discovery {
+  id: string
+  ref: string
+  kind: Kind
+  zone: ZoneId
+  title: string
+  prompt: string
+  /** centre of the thing being scanned */
+  at: Vec3
+  /** direction it faces (rotation about y; 0 faces +z, back toward the gate) */
+  face: number
+  size: [number, number]
+  /** where the camera sits to look at it, measured outward from its face */
+  dist: number
+  reach: number
+}
+
+/* Everything below is laid out from the data files, so a new skill, project or
+ * job finds its own place. Room for about 20 skills, 8 projects and 7 jobs. */
+
+/** distance between tablets; they close up when there are more of them */
+export const TABLET_GAP = Math.min(7, 42 / Math.max(1, Math.ceil(skills.length / 2) - 1))
+const tablets: Discovery[] = skills.map((s, i) => {
+  const side = i % 2 ? 1 : -1
+  return {
+    id: `skill:${s.id}`, ref: s.id, kind: 'skill', zone: 'skills', title: s.name, prompt: `Scan the ${s.name} tablet`,
+    at: [side * 7.6, 3.3, -14 - Math.floor(i / 2) * TABLET_GAP], face: -side * (Math.PI / 2 - 0.5), size: [3.6, 2.2], dist: 6.4, reach: 8.6,
+  }
+})
+
+const F = -16
+const CRATES: [number, number, number, number][] = [[-8, F + 1.6, -109, 0.34], [1.2, F + 1.5, -106.5, -0.1], [0.6, F + 4.45, -107.2, 0.06], [10.4, F + 1.5, -106, -0.4],
+  [-8.2, F + 4.5, -109.3, 0.26], [10.6, F + 4.4, -106.3, -0.5], [-16, F + 1.9, -103.4, 0.62], [17.4, F + 1.9, -101.6, -0.7]]
+const containers: Discovery[] = projects.map((p, i) => ({
+  id: `project:${p.id}`, ref: p.id, kind: 'project', zone: 'projects', title: p.title, prompt: `Open the ${p.title} container`,
+  at: [CRATES[i % 8][0], CRATES[i % 8][1], CRATES[i % 8][2]], face: CRATES[i % 8][3], size: [6, 2.6], dist: 9, reach: 15,
+}))
+
+/** The newest three jobs share the temple front, which widens to fit. Older ones
+ *  each get a small shrine along the approach, left and right in turn. */
+export const TEMPLE_DOORS = Math.min(3, experience.length)
+function doorSpot(i: number): Pick<Discovery, 'at' | 'face' | 'size' | 'dist' | 'reach'> {
+  if (i < TEMPLE_DOORS) return { at: [(i - (TEMPLE_DOORS - 1) / 2) * (TEMPLE_DOORS === 3 ? 9.2 : 10.8), -31.4, -200.6], face: 0, size: [5.4, 8], dist: 13.5, reach: 26 }
+  const n = i - TEMPLE_DOORS, side = n % 2 ? 1 : -1, x = side * 18.5, z = -170 + Math.floor(n / 2) * 13
+  return { at: [x, floorAt(x, z) + 4.6, z], face: -side * 1.05, size: [4.6, 6.4], dist: 10, reach: 15 }
+}
+const doors: Discovery[] = experience.map((e, i) => ({
+  id: `job:${e.id}`, ref: e.id, kind: 'job', zone: 'experience', title: e.company, prompt: `Open the ${e.company.replace(/\s*\(.*\)/, '')} door`,
+  ...doorSpot(i),
+}))
+
+/** habitat dome centre */
+export const HAB: Vec3 = [-22, -52, -264]
+/** beacon base */
+export const BEACON: Vec3 = [6, -82, -342]
+
+/** where MATSYA-01 ended up */
+export const WRECK: Vec3 = [0, -92, -448]
+
+export const DISCOVERIES: Discovery[] = [
+  ...tablets, ...containers, ...doors,
+  { id: 'about:me', ref: 'me', kind: 'about', zone: 'about', title: 'About Anshul', prompt: 'Look inside the habitat', at: [HAB[0], HAB[1] + 4.2, HAB[2] + 1], face: 0.35, size: [9, 6], dist: 13, reach: 20 },
+  { id: 'contact:beacon', ref: 'beacon', kind: 'contact', zone: 'contact', title: 'Send a message', prompt: 'Transmit from the beacon', at: [BEACON[0], BEACON[1] + 6, BEACON[2]], face: 0, size: [5, 8], dist: 15, reach: 28 },
+  { id: 'secret:zyrex', ref: 'zyrex', kind: 'secret', zone: 'contact', title: 'ZYREX', prompt: 'Scan… whatever that is', at: [0, -999, 0], face: 0, size: [6, 4], dist: 15, reach: 11 },
+  { id: 'wreck:matsya-01', ref: 'matsya-01', kind: 'wreck', zone: 'contact', title: 'MATSYA-01', prompt: 'Read what is left of its log', at: [WRECK[0], WRECK[1] + 1.6, WRECK[2]], face: 0, size: [11, 5], dist: 11, reach: 21 },
+]
+export const COUNTED = DISCOVERIES.filter((d) => d.kind !== 'secret' && d.kind !== 'wreck')
+export const byId = (id: string | null) => DISCOVERIES.find((d) => d.id === id) ?? null
