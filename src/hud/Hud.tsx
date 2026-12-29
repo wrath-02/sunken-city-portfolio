@@ -15,14 +15,14 @@ export default function Hud({ engine, ping, gauge }: Props) {
   const phase = useGame((s) => s.phase), signal = useGame((s) => s.signal)
   const playing = phase === 'play' && engine
   return (
-    <div className={`hud ${playing ? 'playing' : ''} ${signal === 'ok' ? '' : 'lost'}`}>
+    <div className={`hud ${playing ? 'playing' : ''} ${signal === 'ok' || signal === 'weak' ? '' : 'lost'}`}>
       <Header engine={engine} />
       {!playing && <Title engine={engine} />}
       {playing && (
         <>
           <Ping refEl={ping} />
           <Gauge refEl={gauge} />
-          <div className="nosignal" role="status">{signal !== 'ok' && 'No signal'}</div>
+          <div className="nosignal" role="status">{signal === 'weak' ? 'Signal weak' : signal !== 'ok' && 'No signal'}</div>
           <Swallowed />
           <Radio />
           <Prompt engine={engine} />
@@ -89,7 +89,7 @@ function Title({ engine }: { engine: Engine | null }) {
   return (
     <section className="title">
       <h1>{profile.name}</h1>
-      <p>I’m a full stack developer. My skills, projects and work history are lying around a sunken city. Take the submarine down and find them.</p>
+      <p>I’m a software development engineer. My skills, projects and work history are lying around a lost city. Take the submarine down and find them.</p>
       <div className="row">
         <button className="key yellow big" disabled={!engine} onClick={() => begin(false)}>
           {engine ? 'Start the dive' : `Filling the tanks ${Math.round(progress * 100)}%`}
@@ -97,7 +97,7 @@ function Title({ engine }: { engine: Engine | null }) {
         <button className="key big" disabled={!engine} onClick={() => begin(true)}>Drive me around</button>
       </div>
       <p className="help">
-        {touch ? 'Left thumb steers. Drag anywhere else to look around.' : <><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> steer <kbd>Space</kbd> up <kbd>C</kbd> down <kbd>E</kbd> scan</>}
+        {touch ? 'Left thumb steers. Drag anywhere else to look around.' : <><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> steer <kbd>Space</kbd> up <kbd>Q</kbd> down <kbd>E</kbd> scan</>}
       </p>
     </section>
   )
@@ -131,19 +131,19 @@ function Gauge({ refEl }: { refEl: RefObject<HTMLDivElement> }) {
         ))}
         <path data-needle d="M57.6 66L59.2 20H60.8L62.4 66Z" fill="#f0ad22" transform="rotate(-130 60 60)" />
         <circle cx="60" cy="60" r="6" fill="#c08a3e" />
-        <text x="60" y="90" data-depth>36 m</text>
+        <text x="60" y="90" data-depth>136 m</text>
       </svg>
     </div>
   )
 }
 
-/** Captions for whoever has the radio: VEX, or ZYREX once he takes it. */
+/** Captions for VEX, the onboard computer. */
 function Radio() {
   const line = useGame((s) => s.line), signal = useGame((s) => s.signal)
-  const busy = useGame((s) => (s.open !== null && s.line?.who !== 'ZYREX') || s.logbook)
+  const busy = useGame((s) => s.open !== null || s.logbook)
   return (
     <div className="vex" aria-live="polite">
-      {line && !busy && <p key={line.text} className={line.who === 'ZYREX' ? 'red' : ''}><b>{line.who}</b>{line.who === 'VEX' && signal !== 'ok' ? <><span aria-hidden>{breakUp(line.text)}</span><span className="unseen">{line.text}</span></> : line.text}</p>}
+      {line && !busy && <p key={line}><b>VEX</b>{signal === 'lost' || signal === 'call' ? <><span aria-hidden>{breakUp(line)}</span><span className="unseen">{line}</span></> : line}</p>}
     </div>
   )
 }

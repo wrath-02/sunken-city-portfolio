@@ -155,18 +155,74 @@ export function firstSub(k: Kit) {
   }
 }
 
+/** The gantry that marks the end of the chart, whole and lit, with a chain of
+ *  buoys running from wall to wall. */
+function lastLine(k: Kit, solids: Solid[], lamp: THREE.Material) {
+  const Z = EDGE, W = 21, H = 6.4, y = floorAt(0, Z), foot = y + 14
+  const face = canvasTexture(1680, 512, (g, w, h) => {
+    g.fillStyle = '#e3a92c'; g.fillRect(0, 0, w, h)
+    g.save(); g.beginPath(); g.rect(0, 0, w, 58); g.rect(0, h - 58, w, 58); g.clip()
+    g.fillStyle = '#1d1710'
+    for (let x = -h; x < w + h; x += 92) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 46, h); g.lineTo(x + 46 + h, 0); g.lineTo(x + h, 0); g.fill() }
+    g.restore()
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1d1710'
+    fit(g, 'LAST LINE OF EXPLORATION', w * 0.92, 190, DISPLAY); g.fillText('LAST LINE OF EXPLORATION', w / 2, h * 0.4)
+    fit(g, 'NOT EXPLORED PAST THIS POINT', w * 0.8, 104, TEXT, '800'); g.fillText('NOT EXPLORED PAST THIS POINT', w / 2, h * 0.7)
+    for (let i = 0; i < 120; i++) { const x = rnd(w), q = rnd() < 0.5 ? rnd(46) : h - rnd(46); g.fillStyle = `rgba(84,42,16,${rnd(0.08, 0.34)})`; g.beginPath(); g.ellipse(x, q, rnd(4, 26), rnd(3, 12), 0, 0, 7); g.fill(); if (i % 4 === 0) g.fillRect(x, q, rnd(2, 5), rnd(20, 90)) }
+  })
+  for (const s of [-1, 1]) {
+    const x = s * (W / 2 + 1.6), b = floorAt(x, Z)
+    k.box(4.2, 1.6, 4.2, '#77796c', x, b + 0.4, Z, 'stone', 0.12)
+    // lattice legs
+    for (const a of [-1, 1]) for (const c of [-1, 1]) k.cyl(0.13, 0.17, 21.6, '#8a6a34', x + a * 0.75, b + 11.3, Z + c * 0.75, 'metal', 0, 0, 0, 8)
+    for (let i = 0; i < 10; i++) { const h = b + 1.8 + i * 2; for (const c of [-1, 1]) { k.box(2.55, 0.12, 0.12, '#8a6a34', x, h + 1, Z + c * 0.75, 'metal', 0.02, 0, 0, i % 2 ? 0.92 : -0.92); k.box(0.12, 0.12, 2.55, '#8a6a34', x + c * 0.75, h + 1, Z, 'metal', 0.02, i % 2 ? 0.92 : -0.92) } }
+    k.ball(0.55, '#c9a25a', x, b + 22.4, Z, 'metal')
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 14), lamp); m.position.set(x, b + 22.8, Z); k.group.add(m)
+    solids.push({ x, z: Z, hx: 1.6, hz: 1.6, top: b + 22 })
+  }
+  for (const h of [foot + H + 0.7, foot - 0.4]) k.box(W + 4, 0.4, 0.5, '#8a6a34', 0, h, Z, 'metal', 0.06)
+  for (const x of [-8, 0, 8]) k.box(0.3, H + 1, 0.4, '#8a6a34', x, foot + H / 2, Z - 0.3, 'metal', 0.05)
+  k.box(W, H, 0.3, '#5a3a1c', 0, foot + H / 2, Z, 'metal', 0.06)
+  k.panel(W - 0.3, H - 0.3, face, 0, foot + H / 2, Z + 0.18, { glow: 0.42 })
+  for (const x of [-7, 0, 7]) { k.tube([[x, foot + H + 0.8, Z + 0.2], [x, foot + H + 1.5, Z + 1], [x, foot + H + 1.2, Z + 1.7]], 0.08, '#8a6a34', 'metal', 10); k.cyl(0.2, 0.5, 0.5, '#8a6a34', x, foot + H + 1.05, Z + 1.75, 'metal', 0.5); k.ball(0.26, '#ffd9a0', x, foot + H + 0.85, Z + 1.7, 'lit') }
+  solids.push({ x: 0, z: Z, hx: W / 2 + 1.6, hz: 0.6, top: foot + H + 1, low: foot })
+  // the line itself: buoys on a chain, either side of the opening
+  for (const s of [-1, 1]) {
+    let last: number[] | null = [s * (W / 2 + 2.4), y + 5, Z]
+    for (let i = 0; i < 5; i++) {
+      const x = s * (18.5 + i * 6), b = floorAt(x, Z), h = Math.max(b + 2.4, y + 4.6)
+      k.wire([x, b, Z], [x, h, Z], 0, 0.05, '#4b4236')
+      k.ball(0.85, i % 2 ? '#d8d2bf' : '#b5452c', x, h + 0.5, Z, 'paint', 1, 1.15, 1)
+      k.torus(0.87, 0.09, '#2c2a24', x, h + 0.5, Z, 'metal', Math.PI / 2, 0, 0, 26)
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), lamp); m.position.set(x, h + 1.6, Z); k.group.add(m)
+      if (last) k.wire(last, [x, h + 0.4, Z], 0.9, 0.09, '#5d4f3a')
+      last = [x, h + 0.4, Z]
+    }
+  }
+}
+
 export function abyss(k: Kit, solids: Solid[], lamp: THREE.Material) {
-  notice(k, ['NO SIGNAL', 'PAST THIS DEPTH'], -6, EDGE + 5, 0.24, 0.75, lamp)
-  notice(k, ['NO SIG_N_AL', 'T_URN BA_CK'], 8.5, -384, -0.32, 1.1, lamp)
-  notice(k, ['IT HEARS', 'THE MOTOR'], -8.5, -411, 0.4, 0.35, lamp)
-  for (const [x, z] of [[-6, EDGE + 5], [8.5, -384], [-8.5, -411]]) solids.push({ x, z, hx: 4.6, hz: 1.6, top: floorAt(x, z) + 7.6 })
-  bones(k, -388, 7)
+  lastLine(k, solids, lamp)
+  // further out, what is left of the older warnings
+  const old: [string[], number, number, number, number][] = [
+    [['NO SIGNAL', 'PAST THIS DEPTH'], -7, EDGE - 92, 0.24, 0.75], [['NO SIG_N_AL', 'T_URN BA_CK'], 9, EDGE - 114, -0.32, 1.1], [['IT HEARS', 'THE MOTOR'], -8.5, EDGE - 136, 0.4, 0.35],
+  ]
+  for (const [lines, x, z, ry, drop] of old) { notice(k, lines, x, z, ry, drop, lamp); solids.push({ x, z, hx: 4.6, hz: 1.6, top: floorAt(x, z) + 7.6 }) }
+  bones(k, EDGE - 146, 6)
+  for (let i = 0; i < 70; i++) {
+    const z = rnd(EDGE - 200, EDGE - 14), s = rnd() < 0.5 ? -1 : 1, x = s * rnd(12, 34)
+    rock(k, x, floorAt(x, z) - 0.6, z, rnd(1, 4.6), rnd(0.6, 2))
+  }
+}
+
+/** Open sea floor behind the pass: a few boulders, and MATSYA-01 a long way in */
+export function plain(k: Kit, solids: Solid[]) {
   const [X, Y, Z] = WRECK
   for (const [x, z, s] of [[0, 0, 5.2], [4.6, -2, 3.4], [-4.8, 1.4, 3.6], [-1, -4, 4], [7.4, 2, 2]]) rock(k, X + x, floorAt(X, Z) - 1.4, Z + z, s, 0.62)
   firstSub(k)
   solids.push({ x: X, z: Z, hx: 5.4, hz: 2.6, top: Y + 3.4 })
-  for (let i = 0; i < 64; i++) {
-    const z = rnd(-520, -372), s = rnd() < 0.5 ? -1 : 1, x = s * rnd(11, 34)
-    rock(k, x, floorAt(x, z) - 0.6, z, rnd(1, 4.6), rnd(0.6, 2))
+  for (let i = 0; i < 110; i++) {
+    const z = rnd(Z - 190, EDGE - 205), s = rnd() < 0.5 ? -1 : 1, x = s * rnd(10, 66)
+    rock(k, x, floorAt(x, z) - 0.6, z, rnd(0.8, 4.2), rnd(0.4, 1.5))
   }
 }

@@ -43,7 +43,7 @@ export const carve = (w: number, h: number, title: string, sub = '', bg = '#cfcb
   })
 
 /** fluted shaft with a slight belly, optionally snapped off at the top */
-function shaft(r: number, h: number, broken: boolean) {
+export function shaft(r: number, h: number, broken: boolean) {
   const g = new THREE.CylinderGeometry(r * 0.84, r, h, 80, 10), p = g.attributes.position, o = rnd(9)
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = Math.hypot(x, z)

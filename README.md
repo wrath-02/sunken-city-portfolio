@@ -8,19 +8,19 @@
 
 | | |
 | --- | --- |
-| ![Avenue of stone tablets](docs/screenshots/skills.jpg) | ![Cargo ship and its containers](docs/screenshots/projects.jpg) |
-| **Avenue of tablets.** One skill carved on each stone. | **The shipwreck.** Every container holds a project. |
+| ![Avenue of stone tablets](docs/screenshots/skills.jpg) | ![Sunken galleon and its treasure chests](docs/screenshots/projects.jpg) |
+| **Avenue of tablets.** One skill carved on each stone. | **The shipwreck.** Every treasure chest holds a project. |
 | ![Temple with bronze doors](docs/screenshots/experience.jpg) | ![Lit glass habitat](docs/screenshots/about.jpg) |
 | **The temple.** One bronze door for each job. | **The habitat.** Who I am. The power is still on. |
 | ![Beacon in the dark](docs/screenshots/beacon.jpg) | ![Broken notice at the edge of the map](docs/screenshots/no-signal.jpg) |
-| **The beacon.** It still transmits, so you can send me a message. | **Past the beacon.** There is no signal past this depth. VEX, your onboard computer, would like you to turn around. |
+| **The beacon.** It still transmits, so you can send me a message. | **Past the last line.** Nobody has explored out here, and there is no signal. VEX, your onboard computer, would like you to turn around. |
 
 ## Controls
 
 | Key | Action |
 | --- | --- |
 | `W` `A` `S` `D` | Steer |
-| `Space` / `C` | Up / down |
+| `Space` / `Q` | Up / down |
 | `E` | Scan |
 | `L` | Logbook |
 | `Esc` | Close |
@@ -73,7 +73,7 @@ src/
 
 ## Changing the content
 
-Edit the files in `src/data/`. The city makes room by itself: a new skill gets a tablet, a new project gets a container, and a new job gets a door. There is space for about 20 skills, 8 projects and 7 jobs. New jobs go at the top of the list.
+Edit the files in `src/data/`. The city makes room by itself: a new skill gets a tablet, a new project gets a treasure chest, and a new job gets a door. There is space for about 20 skills, 8 projects and 7 jobs. New jobs go at the top of the list.
 
 ## Before this
 

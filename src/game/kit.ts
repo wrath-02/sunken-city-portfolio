@@ -61,14 +61,14 @@ function underwater<T extends THREE.Material>(m: T, sway = false): T {
         float sunk = smoothstep(-46.,2.,wP.y);
         if(sunk>.01){ vec3 wn=inverseTransformDirection(normal,viewMatrix);
           float ca=min(cau(mod((wP.xz+wP.y*.35)*.75,6.2831)-250.),1.5);
-          outgoingLight+=diffuseColor.rgb*vec3(.8,1.,.86)*ca*smoothstep(-.1,.8,wn.y+.25)*.85*sunk; }
+          outgoingLight+=diffuseColor.rgb*vec3(.55,.85,1.)*ca*smoothstep(-.1,.8,wn.y+.25)*.5*sunk; }
         #include <opaque_fragment>`)
   }
   m.customProgramCacheKey = () => `underwater${sway}`
   return m
 }
 
-export type Mat = 'stone' | 'plain' | 'metal' | 'paint' | 'glass' | 'lit' | 'glow' | 'weed'
+export type Mat = 'stone' | 'plain' | 'metal' | 'paint' | 'glass' | 'lit' | 'glow' | 'weed' | 'wood'
 type Mats = Record<Mat, THREE.Material>
 let mats: Mats | null = null
 export function materials(): Mats {
@@ -107,8 +107,32 @@ export function materials(): Mats {
     }
   })
   weathered.wrapS = weathered.wrapT = THREE.RepeatWrapping
+  // eight rows of old board: grain, splits, worm holes. Leaves the shared randomness as it was.
+  const keep = seed
+  const grain = canvasTexture(1024, 1024, (g, w, h) => {
+    const R = h / 8
+    g.fillStyle = '#e2ddd2'
+    g.fillRect(0, 0, w, h)
+    for (let b = 0; b < 8; b++) {
+      g.save(); g.beginPath(); g.rect(0, b * R, w, R); g.clip()
+      for (let i = 0; i < 150; i++) {
+        const y = b * R + rnd(R), a = rnd(2, 7), f = Math.ceil(rnd(3)) * 6.2832
+        g.strokeStyle = rnd() > 0.3 ? `rgba(38,26,16,${rnd(0.06, 0.34)})` : `rgba(255,250,235,${rnd(0.05, 0.25)})`
+        g.lineWidth = rnd(0.5, 2.6)
+        g.beginPath()
+        for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin((x / w) * f + b) * a)
+        g.stroke()
+      }
+      for (let i = 0; i < 5; i++) { const x = rnd(w), y = b * R + rnd(R); g.fillStyle = 'rgba(20,13,8,.75)'; g.beginPath(); g.ellipse(x, y, rnd(30, 120), rnd(0.8, 2.4), 0, 0, 7); g.fill() }
+      for (let i = 0; i < 26; i++) { g.fillStyle = 'rgba(18,12,8,.7)'; g.beginPath(); g.arc(rnd(w), b * R + rnd(R), rnd(1, 2.6), 0, 7); g.fill() }
+      g.restore()
+    }
+  })
+  grain.wrapS = grain.wrapT = THREE.RepeatWrapping
+  seed = keep
   mats = {
     stone: underwater(new THREE.MeshStandardMaterial({ vertexColors: true, map: weathered, roughness: 0.9 })),
+    wood: underwater(new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, bumpMap: grain, bumpScale: 3, roughness: 0.92 })),
     plain: underwater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 })),
     metal: underwater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55 })),
     paint: underwater(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.25 })),
@@ -143,18 +167,34 @@ export class Kit {
     this.m.copy(old)
     return this
   }
+  /** like `at`, for things that also lean */
+  pose(m: THREE.Matrix4, fn: (k: this) => void) {
+    const old = this.m.clone()
+    this.m.multiply(m)
+    fn(this)
+    this.m.copy(old)
+  }
   geo(g: THREE.BufferGeometry, col: string, mat: Mat = 'plain', x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
     const q = g.index ? g.toNonIndexed() : g.clone()
     const m = new THREE.Matrix4().compose(
       new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz),
     )
     q.applyMatrix4(m).applyMatrix4(this.m)
-    const c = new THREE.Color(col), n = q.attributes.position.count, a = new Float32Array(n * 3)
-    for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b }
-    q.setAttribute('color', new THREE.BufferAttribute(a, 3))
+    // no colour given: the geometry brings its own
+    if (col) {
+      const c = new THREE.Color(col), n = q.attributes.position.count, a = new Float32Array(n * 3)
+      for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b }
+      q.setAttribute('color', new THREE.BufferAttribute(a, 3))
+    }
     for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) q.deleteAttribute(k)
     ;(this.parts[mat] ??= []).push(q)
     return this
+  }
+  /** fold another kit's parts into this one, scaled, at the current spot */
+  take(other: Kit, s = 1) {
+    const m = this.m.clone().scale(new THREE.Vector3(s, s, s))
+    for (const [name, list] of Object.entries(other.parts) as [Mat, THREE.BufferGeometry[]][]) (this.parts[name] ??= []).push(...list.map((g) => g.applyMatrix4(m)))
+    other.parts = {}
   }
   box(w: number, h: number, d: number, col: string, x: number, y: number, z: number, mat: Mat = 'plain', r = 0.03, rx = 0, ry = 0, rz = 0) {
     r = Math.min(r, w / 2.1, h / 2.1, d / 2.1)

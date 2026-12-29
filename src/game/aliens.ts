@@ -37,11 +37,11 @@ function eye(k: Kit, x: number, y: number, z: number, r: number) {
 }
 
 /* eyes on stalks, rooted in the sand: x, z */
-const STALKS: [number, number][] = [[8.5, -367], [10.4, -368.6], [9.6, -365.2], [-10.5, -379], [-12, -377.4], [-11, -432], [-12.8, -430.4], [-10, -429.4], [12, -437.5], [13.6, -435.6]]
+const STALKS: [number, number][] = [[8.5, -447], [10.4, -448.6], [-11, -550], [-8, -722]]
 /* three-legged walkers: x, z, size */
-const WALKERS: [number, number, number][] = [[5.6, -375, 1], [-6.4, -399, 1.25], [10, -430, 1.1]]
-/* gliders, two loose groups: centre, radius */
-const GLIDERS: [number, number, number, number][] = [[0, -76, -376, 9], [2, -78, -379, 12], [-2, -80, -374, 7], [1, -80, -434, 11], [-3, -83, -431, 14]]
+const WALKERS: [number, number, number][] = [[-6.4, -533, 1.25], [-9, -770, 1.3]]
+/* gliders, each on its own: centre, radius */
+const GLIDERS: [number, number, number, number][] = [[2, -78, -500, 12], [1, -84, -690, 11]]
 
 export function buildAliens() {
   const group = new THREE.Group()
@@ -134,7 +134,7 @@ export function buildAliens() {
   return {
     group,
     update(t: number, dt: number, cam: THREE.Vector3, sub: THREE.Vector3, scared: boolean) {
-      group.visible = cam.z < -325
+      group.visible = cam.z < -393
       if (!group.visible) return
       fear += ((scared ? 1 : 0) - fear) * (1 - Math.exp(-dt * (scared ? 3.5 : 0.5)))
 

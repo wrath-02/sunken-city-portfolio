@@ -2,11 +2,12 @@ import * as THREE from 'three'
 import { skills } from '../data/skills'
 import { projects } from '../data/projects'
 import { experience } from '../data/experience'
-import { profile } from '../data/profile'
 import { BRONZE, MARBLE, VERDIGRIS, carve, column, coral, fallen, rock, rotunda, weed } from './parts'
 import { DISPLAY, Kit, TEXT, canvasTexture, fit, pick, reseed, rnd, underwaterMaterial } from './kit'
-import { BEACON, DISCOVERIES, HAB, ROUTE, TABLET_GAP, TEMPLE_DOORS, WRECK, baseFloor, floorAt, type Discovery } from './layout'
-import { abyss } from './abyss'
+import { BEACON, DISCOVERIES, EDGE, HAB, QUARTERS, ROUTE, TABLET_GAP, TEMPLE_DOORS, WRECK, baseFloor, floorAt, valley, type Discovery } from './layout'
+import { abyss, plain } from './abyss'
+import { BERTH, chest, galleon, perch } from './galleon'
+import { gate } from './gate'
 
 /** axis-aligned blocker: centre x/z, half extents, top and bottom height */
 export interface Solid { x: number; z: number; hx: number; hz: number; top: number; low?: number }
@@ -20,38 +21,6 @@ export interface World {
 }
 
 const upper = (s: string) => s.toUpperCase()
-
-function gate(k: Kit, solids: Solid[]) {
-  const s = new THREE.Shape()
-  s.moveTo(-10, 0); s.lineTo(-10, 12.4); s.lineTo(7.2, 12.4); s.lineTo(7.7, 11.8); s.lineTo(8.6, 11.9); s.lineTo(8.9, 10.9); s.lineTo(10, 10.5); s.lineTo(10, 0)
-  s.lineTo(4.7, 0); s.lineTo(4.7, 4.2); s.absarc(0, 4.2, 4.7, 0, Math.PI, false); s.lineTo(-4.7, 0)
-  k.geo(new THREE.ExtrudeGeometry(s, { depth: 2.6, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2, curveSegments: 40 }).scale(1, 1, 1), MARBLE[1], 'stone', 0, 0, -1.3)
-  // voussoirs around the arch
-  for (let i = 0; i <= 14; i++) {
-    const a = (i / 14) * Math.PI
-    k.box(0.95, i === 7 ? 1.7 : 1.15, 3, pick(MARBLE), Math.cos(a) * 5.25, 4.2 + Math.sin(a) * 5.25, 0, 'stone', 0.05, 0, 0, a - Math.PI / 2)
-  }
-  for (const x of [-1, 1]) {
-    for (const dx of [6.2, 9]) {
-      k.box(1.9, 1.1, 1.9, MARBLE[0], x * dx, 0.5, 2.3, 'stone', 0.06)
-      column(k, x * dx, 1, 2.3, 7.1, 0.55, x > 0 && dx > 8)
-    }
-    solids.push({ x: x * 7.6, z: 0.8, hx: 2.6, hz: 2.7, top: 13 })
-  }
-  solids.push({ x: 0, z: 0, hx: 10, hz: 1.4, top: 13, low: 8.6 })
-  k.box(21.6, 0.5, 4.4, MARBLE[0], 0, 9.72, 0.7, 'stone', 0.08)
-  k.box(17.4, 0.45, 3.6, MARBLE[0], -1.6, 12.5, 0.1, 'stone', 0.08)
-  k.panel(13.6, 1.6, carve(13.6, 1.6, upper(profile.name), upper(profile.role)), -1.2, 11.5, 1.42, { glow: 0.3 })
-  // bronze trident above the keystone
-  k.cyl(0.13, 0.16, 4.2, BRONZE, 0, 14.4, 0, 'metal')
-  for (const x of [-1, 0, 1]) {
-    if (x) k.tube([[0, 15, 0], [x * 0.75, 15.1, 0], [x * 0.95, 15.8, 0], [x * 0.85, 17, 0]], 0.1, BRONZE, 'metal', 14)
-    k.geo(new THREE.ConeGeometry(0.24, 0.8, 4), BRONZE, 'metal', x * 0.85, 17.2 + (x ? 0 : 0.5), 0)
-  }
-  k.cyl(0.1, 0.1, 1.6, BRONZE, 0, 16.6, 0, 'metal')
-  // attic blocks that came down
-  for (const [x, z, a] of [[9.6, 5.6, 0.4], [7.4, 6.8, 1.2], [12.2, 4.2, 2]]) k.box(1.7, 1, 1.4, pick(MARBLE), x, 0.35, z, 'stone', 0.08, 0.2, a, 0.15)
-}
 
 function avenue(k: Kit, solids: Solid[]) {
   for (let z = 22; z > -58; z -= 2.1)
@@ -110,47 +79,19 @@ function armillary(solids: Solid[]) {
 }
 
 function wreck(k: Kit, solids: Solid[]) {
-  const F = -16
-  k.at(9, F, -119, -0.35, () => {
-    const h = new THREE.Shape()
-    h.moveTo(-19, 9); h.lineTo(-16, 1); h.quadraticCurveTo(-15, -2, -11, -2); h.lineTo(17, -2); h.lineTo(19, 8); h.lineTo(-19, 9)
-    const g = new THREE.ExtrudeGeometry(h, { depth: 7, bevelSize: 0.8, bevelThickness: 0.8, bevelSegments: 5, steps: 6 }), p = g.attributes.position
-    for (let i = 0; i < p.count; i++) {
-      const t = THREE.MathUtils.smoothstep(-p.getX(i), 6, 20)
-      p.setZ(i, 3.5 + (p.getZ(i) - 3.5) * (1 - 0.85 * t))
-    }
-    g.computeVertexNormals()
-    k.geo(g, '#8f3f2e', 'stone', 0, 1, -8, 0, 0, -0.07)
-    k.box(33, 0.5, 0.3, '#e5d9bf', 1, 8.6, -0.05, 'stone', 0.05, 0, 0, -0.095)
-    // hull plating seams and railings
-    for (let i = 0; i < 9; i++) k.box(0.07, 6.4, 0.06, '#5f2a20', -9 + i * 3.1, 4.4 - (-9 + i * 3.1) * 0.07, -0.16, 'plain', 0.01, 0, 0, -0.07)
-    for (let i = 0; i < 16; i++) k.cyl(0.045, 0.045, 1.1, '#cfc8b4', -12 + i * 1.5, 10.6 + (12 - i * 1.5) * 0.075, -0.5, 'metal', 0, 0, 0, 6)
-    k.tube([[-12, 12, -0.5], [10.5, 10.4, -0.5]], 0.05, '#cfc8b4', 'metal', 4)
-    k.box(7, 7, 6, '#e3dac6', 13, 11, -4.4, 'stone', 0.15, 0, 0, -0.07)
-    k.box(8, 0.35, 7, '#cfc6b0', 12.8, 14.6, -4.4, 'stone', 0.1, 0, 0, -0.07)
-    for (let f = 0; f < 2; f++) for (let i = 0; i < 4; i++) k.box(1.1, 1, 0.1, i % 2 ? '#e2b36c' : '#27424a', 10.8 + i * 1.5, 10 + f * 2.3, -1.36, i % 2 ? 'lit' : 'glass', 0.02)
-    k.cyl(1, 1.2, 4, '#c98d3a', 14, 16.6, -5, 'stone', 0, 0, -0.07)
-    k.cyl(0.14, 0.2, 13, '#6f6a5c', -5, 14, -4, 'metal', 0, 0, -0.12)
-    k.wire([-5, 20, -4], [11, 14, -4], 0.6)
-    k.wire([-5, 20, -4], [-18, 10, -4], 0.6)
-    k.panel(8.5, 1.1, carve(8.5, 1.1, 'M.V. DEPLOYMENT', '', '#8f3f2e', '#f1e2c0'), -8, 7, 0.86, { rz: -0.07, ry: -0.1 })
-    k.torus(1.3, 0.12, '#3b342b', -14.6, 5.4, 0.2, 'metal', 0, 0, 0, 24)
-  })
-  solids.push({ x: 9, z: -123, hx: 18, hz: 5.4, top: F + 13 })
-  const COL = ['#a8412c', '#24607a', '#d39a35', '#2f6d4c']
+  galleon(k, solids)
   DISCOVERIES.filter((d) => d.kind === 'project').forEach((d, i) => {
-    const p = projects.find((q) => q.id === d.ref)!, c = COL[i % 4], rz = [0.05, -0.04, -0.03, 0.05][i % 4]
-    k.at(d.at[0], d.at[1] - 1.4, d.at[2], d.face, () => {
-      k.box(6.2, 2.7, 2.5, c, 0, 1.35, -1.3, 'stone', 0.05, 0, 0, rz)
-      for (let j = 0; j < 30; j++) { const x = -2.95 + j * 0.204; k.box(0.09, 2.5, 0.1, c, x, 1.35 + x * Math.sin(rz), -0.03, 'stone', 0.02, 0, 0, rz) }
-      for (const a of [-1, 1]) for (const b of [-1, 1]) k.box(0.3, 0.3, 2.7, '#3b342b', a * 3 - b * 1.25 * Math.sin(rz), 1.35 + b * 1.25 + a * 3 * Math.sin(rz), -1.3, 'metal', 0.03)
-      k.panel(4.9, 1.6, carve(4.9, 1.6, p.title, p.stack.slice(0, 3).join('  ·  ').toUpperCase(), '#ece7d3', i % 4 === 2 ? '#6b2c1c' : c), 0, 1.4, 0.05, { rz, glow: 0.26 })
-    })
-    solids.push({ x: d.at[0], z: d.at[2] - 1, hx: 3, hz: 1.6, top: d.at[1] + 1.6 })
+    const p = projects.find((q) => q.id === d.ref)!, [x, y, z] = d.at, lean = [0.05, -0.04, 0.03, -0.05][i % 4]
+    if (y > -13) perch(k, x, y - 1.4, z - 1.3)
+    k.at(x, y - 1.5, z, d.face, () => k.pose(new THREE.Matrix4().makeRotationZ(lean), () => {
+      chest(k, 6, [0.62, 0, 0.5, 0][i % 4])
+      k.box(4.9, 1.42, 0.08, '#a67a38', 0, 0.94, 0.09, 'metal', 0.03)
+      k.panel(4.7, 1.24, carve(4.7, 1.24, p.title, p.stack.slice(0, 3).join('  ·  ').toUpperCase(), '#d9b266', '#2b1c0c', 210), 0, 0.94, 0.14, { glow: 0.26 })
+    }))
+    solids.push({ x, z: z - 1, hx: 3, hz: 1.6, top: y + 1.6 })
   })
-  // loose cargo
-  for (let i = 0; i < 9; i++) { const x = rnd(-22, 20), z = rnd(-104, -97); k.cyl(0.5, 0.5, 1.4, pick(['#a8412c', '#24607a', '#6f6a5c']), x, floorAt(x, z) + 0.35, z, 'stone', rnd(1.2, 1.7), rnd(6), 0) }
-  k.wire([-9, F + 5, -113], [-22, F + 0.3, -100], -0.4, 0.09, '#4b4236')
+  // everything past here keeps the layout it has always had
+  reseed(2077401005)
 }
 
 /** a bronze double door with the company carved above it; k is at its threshold */
@@ -225,6 +166,87 @@ function temple(k: Kit, solids: Solid[]) {
   rotunda(k, -27, floorAt(-27, -200) - 0.5, -200, 4, 6)
 }
 
+/** the same surface seen from the inside */
+function inside(g: THREE.BufferGeometry) {
+  const q = g.toNonIndexed(), n = q.attributes.normal
+  for (const a of Object.values(q.attributes) as THREE.BufferAttribute[]) {
+    for (let i = 0; i < a.count; i += 3) for (let c = 0; c < a.itemSize; c++) { const v = a.getComponent(i + 1, c); a.setComponent(i + 1, c, a.getComponent(i + 2, c)); a.setComponent(i + 2, c, v) }
+  }
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i))
+  return q
+}
+/** drop every triangle that touches the hole; a seam covers the rough edge */
+function cut(g: THREE.BufferGeometry, hole: (x: number, y: number, z: number) => boolean) {
+  const q = g.toNonIndexed(), p = q.attributes.position, keep: number[] = []
+  for (let i = 0; i < p.count; i += 3) if (![0, 1, 2].some((j) => hole(p.getX(i + j), p.getY(i + j), p.getZ(i + j)))) keep.push(i, i + 1, i + 2)
+  q.setIndex(keep)
+  return q.toNonIndexed()
+}
+
+/** The way in: a tunnel from the dome to the sleeping quarters, open at both ends.
+ *  It leaves between two ribs, back and to the left, so you can see into it from the front. */
+const WAY = 0.31 + (5.5 / 10) * 6.283, IN = 1.7, OUT = 1.85, TY = 3.6
+function tunnel(k: Kit, R: number) {
+  const FROM = 5.2, MID = 12.4, r = 3.2, TO = MID - 2.5, L = TO - FROM
+  const cream = '#e4e2d8', orange = '#e08a22', dark = '#5b6764'
+  // in here z is the distance from the middle of the dome, and x is across the tunnel
+  k.at(0, 0, 0, Math.PI / 2 - WAY, () => {
+    const pipe = (rad: number) => new THREE.CylinderGeometry(rad, rad, L, 48, 1, true)
+    k.geo(pipe(OUT), '#cfd6d2', 'paint', 0, TY, FROM + L / 2, Math.PI / 2)
+    k.geo(inside(pipe(IN)), '#d9cfb8', 'plain', 0, TY, FROM + L / 2, Math.PI / 2)
+    k.torus(IN + 0.08, 0.17, orange, 0, TY, FROM, 'paint', 0, 0, 0, 56)
+    for (const z of [7.3, 8.2]) k.torus(OUT + 0.02, 0.1, orange, 0, TY, z, 'paint', 0, 0, 0, 56)
+    for (const z of [6, 7.4, 8.8]) k.torus(IN - 0.02, 0.045, '#ffd9a0', 0, TY, z, 'lit', 0, 0, 0, 48)
+    // a floor level with the dome, and a runner along it
+    k.box(2.12, 0.08, L + 0.5, '#8a6a48', 0, 2.24, FROM + L / 2, 'plain', 0.01)
+    k.box(1.1, 0.03, L + 1.6, '#8d3a2c', 0, 2.29, FROM + L / 2 - 0.5, 'plain', 0.01)
+    for (const x of [-1, 1]) k.tube([[x * 0.9, 2.1, 7.75], [x * 1.5, 0.8, 7.75], [x * 1.7, -0.8, 7.75]], 0.17, dark, 'metal', 8)
+    // welded seams where it goes through the glass and the wall
+    const seam = (z: (x: number, y: number) => number, t: number, col: string) => {
+      const pts: number[][] = []
+      for (let i = 0; i <= 48; i++) { const a = (i / 48) * 6.2832, x = Math.cos(a) * (OUT + 0.06), y = TY + Math.sin(a) * (OUT + 0.06); pts.push([x, y, z(x, y)]) }
+      k.tube(pts, t, col, 'paint', 96)
+    }
+    seam((x, y) => Math.sqrt(R * R - x * x - (y - 2.1) ** 2), 0.15, cream)
+    seam((x) => MID - Math.sqrt(r * r - x * x), 0.18, orange)
+
+    // the hatch, swung open into the room
+    k.at(-IN - 0.25, TY, FROM - 0.12, 1.75, () => {
+      const c = IN + 0.22
+      k.cyl(0.09, 0.09, 1.1, dark, 0, 0, 0, 'metal')
+      for (const y of [-0.35, 0.35]) k.box(0.6, 0.16, 0.12, dark, 0.3, y, 0, 'metal')
+      k.cyl(IN, IN, 0.16, cream, c, 0, 0, 'paint', Math.PI / 2, 0, 0, 56)
+      k.torus(IN - 0.02, 0.1, orange, c, 0, 0, 'paint', 0, 0, 0, 56)
+      for (const z of [-0.2, 0.2]) {
+        k.torus(0.5, 0.055, '#9c3a22', c, 0, z, 'paint', 0, 0, 0, 32)
+        for (let i = 0; i < 3; i++) k.box(0.96, 0.06, 0.05, '#9c3a22', c, 0, z, 'paint', 0.02, 0, 0, (i / 3) * Math.PI)
+      }
+      k.cyl(0.1, 0.1, 0.5, dark, c, 0, 0, 'metal', Math.PI / 2)
+    })
+
+    // sleeping quarters
+    const wall = new THREE.CylinderGeometry(r, r, 5, 128, 40, true).translate(0, 3.4, MID)
+    k.geo(cut(wall, (x, y, z) => z < MID && Math.hypot(x, y - TY) < OUT), cream, 'paint')
+    k.ball(r, cream, 0, 5.9, MID, 'paint', 1, 0.4, 1)
+    k.geo(inside(new THREE.CylinderGeometry(r - 0.1, r - 0.1, 5, 48, 1, true)), '#c9b48f', 'plain', 0, 3.4, MID)
+    k.cyl(r - 0.1, r - 0.1, 0.08, '#8a6a48', 0, 2.24, MID, 'plain', 0, 0, 0, 48)
+    k.cyl(r - 0.1, r - 0.1, 0.08, '#c9b48f', 0, 5.8, MID, 'plain', 0, 0, 0, 48)
+    k.box(3.4, 0.7, 1.3, '#6a432a', 0, 2.6, MID + 1.9, 'plain', 0.03)
+    k.box(3.2, 0.26, 1.2, '#24607a', 0, 3.06, MID + 1.88, 'plain', 0.1)
+    k.box(0.8, 0.24, 0.9, '#e8e2cf', -1.15, 3.28, MID + 1.9, 'plain', 0.1)
+    k.cyl(0.62, 0.62, 0.1, '#ffd38a', 0, 4.5, MID + 2.95, 'lit', Math.PI / 2, 0, 0, 32)
+    k.torus(0.68, 0.1, dark, 0, 4.5, MID + 2.9, 'metal', 0, 0, 0, 32)
+    k.cyl(0.4, 0.4, 0.1, '#ffd9a0', 0, 5.7, MID, 'lit', 0, 0, 0, 24)
+    k.cyl(r - 0.35, r + 0.25, 1.9, dark, 0, 0.1, MID, 'metal', 0, 0, 0, 48)
+    // portholes all round, except where the tunnel comes in
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI + 0.95 + i * 0.73, x = Math.sin(a), z = Math.cos(a)
+      k.cyl(0.5, 0.5, 0.12, '#ffd38a', x * r, 3.9, MID + z * r, 'lit', Math.PI / 2, 0, -a, 24)
+      k.torus(0.55, 0.09, dark, x * (r + 0.02), 3.9, MID + z * (r + 0.02), 'metal', 0, a, 0, 28)
+    }
+  })
+}
+
 function habitat(k: Kit, group: THREE.Group, solids: Solid[]) {
   const [X, Y, Z] = HAB, R = 6.4
   k.at(X, Y, Z, 0.35, () => {
@@ -263,11 +285,11 @@ function habitat(k: Kit, group: THREE.Group, solids: Solid[]) {
     k.cyl(0.07, 0.07, 0.8, '#1d2426', 0.5, 2.7, 0.5)
     k.cyl(0.5, 0.55, 0.08, '#1d2426', 0.5, 2.33, 0.5)
     // bookshelf, plant, floor lamp
-    k.box(2.6, 3.4, 0.7, '#6a432a', -3.6, 3.95, -2.4, 'plain', 0.03, 0, 0.75)
-    k.at(-3.6, 2.2, -2.4, 0.75, () => { for (let r = 0; r < 3; r++) for (let j = 0; j < 9; j++) { const h = rnd(0.55, 0.82); k.box(0.2, h, 0.4, pick(['#9c3a22', '#24607a', '#d39a35', '#2f6d4c', '#e8e2cf']), -1 + j * 0.25, 0.35 + r * 1.08 + h / 2, 0.3, 'plain', 0.02) } })
-    k.cyl(0.42, 0.32, 0.6, '#b5563a', 3.9, 2.55, -1.4)
-    k.cyl(0.05, 0.05, 3, BRONZE, 3.2, 3.7, -2.6, 'metal')
-    k.cyl(0.25, 0.55, 0.6, '#ffd9a0', 3.2, 5.3, -2.6, 'lit')
+    k.box(2.6, 3.4, 0.7, '#6a432a', 2.9, 3.95, -3.2, 'plain', 0.03, 0, -0.6)
+    k.at(2.9, 2.2, -3.2, -0.6, () => { for (let r = 0; r < 3; r++) for (let j = 0; j < 9; j++) { const h = rnd(0.55, 0.82); k.box(0.2, h, 0.4, pick(['#9c3a22', '#24607a', '#d39a35', '#2f6d4c', '#e8e2cf']), -1 + j * 0.25, 0.35 + r * 1.08 + h / 2, 0.3, 'plain', 0.02) } })
+    k.cyl(0.42, 0.32, 0.6, '#b5563a', 4.7, 2.55, -1.5)
+    k.cyl(0.05, 0.05, 3, BRONZE, 1, 3.7, -4.3, 'metal')
+    k.cyl(0.25, 0.55, 0.6, '#ffd9a0', 1, 5.3, -4.3, 'lit')
     // achievement board
     k.panel(3, 1.5, canvasTexture(900, 450, (g, w, h) => {
       g.fillStyle = '#e8e2cf'; g.fillRect(0, 0, w, h)
@@ -275,38 +297,41 @@ function habitat(k: Kit, group: THREE.Group, solids: Solid[]) {
       fit(g, 'AMAZON ML SUMMER SCHOOL', w * 0.86, 90, DISPLAY); g.fillText('AMAZON ML SUMMER SCHOOL', w / 2, 125)
       fit(g, '2025, selected nationwide', w * 0.8, 58, TEXT, '700'); g.fillText('2025, selected nationwide', w / 2, 195)
       g.fillRect(w * 0.2, 235, w * 0.6, 4)
-      fit(g, 'LEETCODE 1729', w * 0.8, 90, DISPLAY); g.fillText('LEETCODE 1729', w / 2, 325)
-      fit(g, '650+ solved, top 11% globally', w * 0.8, 58, TEXT, '700'); g.fillText('650+ solved, top 11% globally', w / 2, 395)
+      fit(g, 'LEETCODE 1877', w * 0.8, 90, DISPLAY); g.fillText('LEETCODE 1877', w / 2, 325)
+      fit(g, '650+ solved, top 5.44% globally', w * 0.8, 58, TEXT, '700'); g.fillText('650+ solved, top 5.44% globally', w / 2, 395)
     }), 0.4, 6.35, -2.8, { glow: 0.55 })
-    // second module and the tube to it
-    k.cyl(1.1, 1.1, 7, '#cfd6d2', -8.6, 3.3, -3, 'paint', 0, 0.3, Math.PI / 2, 32)
-    for (let i = 0; i < 4; i++) k.torus(1.13, 0.09, '#e08a22', -6.6 - i * 1.5, 3.3, -3, 'paint', 0, Math.PI / 2, 0, 32)
-    k.cyl(3.2, 3.2, 5, '#e4e2d8', -14, 3.4, -3, 'paint', 0, 0, 0, 48)
-    k.ball(3.2, '#e4e2d8', -14, 5.9, -3, 'paint', 1, 0.4, 1)
-    for (let i = 0; i < 9; i++) { const a = i * 0.7; k.cyl(0.5, 0.5, 0.12, '#ffd38a', -14 + Math.sin(a) * 3.2, 3.9, -3 + Math.cos(a) * 3.2, 'lit', Math.PI / 2, 0, -a, 24); k.torus(0.55, 0.09, '#5b6764', -14 + Math.sin(a) * 3.22, 3.9, -3 + Math.cos(a) * 3.22, 'metal', 0, a, 0, 28) }
+    tunnel(k, R)
   })
-  // his own photo, framed by the desk
-  const photo = new THREE.TextureLoader().load('/anshul-kumar.jpg')
+  // his portrait, taken under water; the dry one is in the panel that opens on a scan
+  const photo = new THREE.TextureLoader().load('/anshul-kumar-underwater.jpg')
   photo.colorSpace = THREE.SRGBColorSpace
-  k.at(X, Y, Z, 0.35, () => {
-    k.box(1.5, 1.5, 0.1, BRONZE, 3.1, 5.5, -1.7, 'metal', 0.03, 0, -0.45)
-    k.panel(1.3, 1.3, photo, 3.075, 5.5, -1.63, { ry: -0.45, glow: 0.5 })
-    k.cyl(0.04, 0.04, 2.4, BRONZE, 3.1, 3.6, -1.72, 'metal')
-  })
+  photo.anisotropy = 8
+  // a little closer in, so the face reads from outside the dome
+  photo.repeat.set(0.78, 0.78)
+  photo.offset.set(0.11, 0.14)
+  k.at(X, Y, Z, 0.35, () => k.at(4.3, 0, 0.3, -0.4, () => {
+    k.box(1.98, 2.18, 0.1, BRONZE, 0, 4.5, 0, 'metal', 0.03)
+    k.panel(1.78, 1.977, photo, 0, 4.5, 0.06, { glow: 0.7 })
+    k.cyl(0.04, 0.04, 1.4, BRONZE, 0, 2.95, -0.03, 'metal')
+    k.cyl(0.4, 0.45, 0.07, BRONZE, 0, 2.29, -0.03, 'metal', 0, 0, 0, 32)
+  }))
+  const dx = Math.cos(WAY), dz = Math.sin(WAY)
   const glass = new THREE.Mesh(
-    new THREE.SphereGeometry(R - 0.02, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2),
+    cut(new THREE.SphereGeometry(R - 0.02, 144, 48, 0, Math.PI * 2, 0, Math.PI / 2), (x, y, z) => x * dx + z * dz > 0 && Math.hypot(x * dz - z * dx, y + 2.1 - TY) < OUT),
     new THREE.MeshPhysicalMaterial({ color: '#cfeee6', transparent: true, opacity: 0.1, roughness: 0.04, metalness: 0, clearcoat: 1, depthWrite: false }),
   )
   glass.position.set(X, Y + 2.1, Z)
+  glass.rotation.y = 0.35
   const lamp = new THREE.PointLight('#ffcf94', 13, 26, 1.2)
   lamp.position.set(X + 0.6, Y + 6.6, Z + 1.5)
   group.add(glass, lamp)
-  solids.push({ x: X, z: Z, hx: 6.8, hz: 6.8, top: Y + 9.6 }, { x: X - 13, z: Z + 1.5, hx: 5, hz: 4, top: Y + 8 })
+  solids.push({ x: X, z: Z, hx: 6.8, hz: 6.8, top: Y + 9.6 }, { x: QUARTERS[0], z: QUARTERS[1], hx: 3.3, hz: 3.3, top: Y + 7.4 }, { x: X - 7.6, z: Z - 2.2, hx: 1.8, hz: 2.4, top: Y + 5.6 })
 }
 
+const BIG = 1.55 // the beacon is a landmark: it has to read from across the basin
 function beacon(k: Kit, solids: Solid[]) {
   const [X, Y, Z] = BEACON
-  k.at(X, Y, Z, 0, () => {
+  k.pose(new THREE.Matrix4().makeScale(BIG, BIG, BIG).setPosition(X, Y, Z), () => {
     k.cyl(5, 5.8, 1, MARBLE[1], 0, 0.3, 0, 'stone', 0, 0, 0, 48)
     k.cyl(4, 4.6, 0.8, MARBLE[2], 0, 1.1, 0, 'stone', 0, 0, 0, 48)
     for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.283 + 0.5; k.tube([[Math.cos(a) * 3, 1.4, Math.sin(a) * 3], [Math.cos(a) * 1.5, 6, Math.sin(a) * 1.5], [Math.cos(a) * 0.35, 12, Math.sin(a) * 0.35]], 0.16, '#d98a24', 'paint', 12) }
@@ -325,7 +350,22 @@ function beacon(k: Kit, solids: Solid[]) {
       g.stroke()
     }), 0, 2.52, 3.72, { rx: -0.12, glow: 0.85 })
   })
-  solids.push({ x: X, z: Z, hx: 3.6, hz: 3.9, top: Y + 13 })
+  solids.push({ x: X, z: Z, hx: 5.4, hz: 5.8, top: Y + 21 })
+  // a paved round about it, and lamps that lead in from the canyon
+  for (let r = 0; r < 3; r++) {
+    const R = 11.6 + r * 2.7, n = 22 + r * 5
+    for (let i = 0; i < n; i++) if (rnd() < 0.86) { const a = ((i + (r % 2) / 2) / n) * 6.283, x = X + Math.cos(a) * R, z = Z + Math.sin(a) * R; k.box((R * 6.283) / n - 0.16, 0.34, 2.5, pick(MARBLE), x, floorAt(x, z) + 0.06, z, 'stone', 0.06, rnd(-0.03, 0.03), Math.PI / 2 - a, rnd(-0.03, 0.03)) }
+  }
+  const post = (x: number, z: number) => {
+    const y = floorAt(x, z)
+    k.cyl(0.5, 0.7, 0.6, MARBLE[1], x, y + 0.2, z, 'stone', 0, 0, 0, 20)
+    k.cyl(0.1, 0.15, 4.2, VERDIGRIS, x, y + 2.4, z, 'metal')
+    k.torus(0.42, 0.06, BRONZE, x, y + 4.6, z, 'metal', Math.PI / 2, 0, 0, 24)
+    k.ball(0.36, '#ffcf8c', x, y + 4.9, z, 'lit')
+    k.geo(new THREE.ConeGeometry(0.55, 0.5, 14), BRONZE, 'metal', x, y + 5.5, z)
+  }
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283 + 0.39; post(X + Math.cos(a) * 20.5, Z + Math.sin(a) * 20.5) }
+  for (const z of [-306, -318, -330]) for (const s of [-1, 1]) post(4 + s * 9.5, z)
 }
 
 /** keep a lane open wherever the sub travels low */
@@ -338,17 +378,18 @@ function nearRoute(x: number, z: number) {
   return false
 }
 
-function wild(k: Kit, z0: number, z1: number, deep: number) {
+function wild(k: Kit, z0: number, z1: number, deep: number, spread = 1) {
   const L = z0 - z1, side = () => pick([-1, 1])
   const clear = (x: number, z: number) => {
     if (Math.hypot(x - HAB[0], z - HAB[2]) < 12 || Math.hypot(x + 35, z + 262) < 12) return false
-    if (Math.hypot(x - BEACON[0], z - BEACON[2]) < 8) return false
+    if (Math.hypot(x - BEACON[0], z - BEACON[2]) < 22.5) return false
     if (Math.abs(x) < 17 && z < -186 && z > -224) return false
-    if (z < -103 && z > -130 && x > -13 && x < 27) return false
+    if (z < -99 && z > -124 && x > -15 && x < 27) return false
+    if (Math.hypot(x - BERTH.x, z - BERTH.z) < 23 && Math.abs((x - BERTH.x) * Math.sin(BERTH.yaw) + (z - BERTH.z) * Math.cos(BERTH.yaw)) < 8.5) return false
     return !nearRoute(x, z)
   }
   const place = (n: number, f: (x: number, y: number, z: number) => void, a: number, b: number) => {
-    for (let i = 0; i < n; i++) { const x = side() * rnd(a, b), z = rnd(z1, z0); if (clear(x, z)) f(x, floorAt(x, z), z) }
+    for (let i = 0; i < n; i++) { const x = side() * rnd(a, b) * spread, z = rnd(z1, z0); if (clear(x, z)) f(x, floorAt(x, z), z) }
   }
   const GLOW = ['#59e0c0', '#4fb6e8', '#f2c14e']
   place(L * 0.32, (x, y, z) => rock(k, x, y, z, rnd(0.6, 3)), 13, 34)
@@ -359,13 +400,14 @@ function wild(k: Kit, z0: number, z1: number, deep: number) {
 }
 
 function sand() {
-  const W = 130, H = 600, g = new THREE.PlaneGeometry(W, H, 118, 500).rotateX(-Math.PI / 2).translate(0, 0, -240)
+  // 60 in front of the gate, to well past MATSYA-01
+  const W = 170, H = 1200, g = new THREE.PlaneGeometry(W, H, 144, 1000).rotateX(-Math.PI / 2).translate(0, 0, 60 - H / 2)
   const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color()
-  const shallow = new THREE.Color('#d8c79c'), low = new THREE.Color('#8f9a92'), cliff = new THREE.Color('#6f776c')
+  const shallow = new THREE.Color('#c2c6b8'), low = new THREE.Color('#7f929f'), cliff = new THREE.Color('#5f7480')
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i), y = floorAt(x, z)
     p.setY(i, y)
-    const steep = THREE.MathUtils.smoothstep(Math.abs(x), 30, 40) * 0.8 + Math.min(0.5, Math.abs(baseFloor(z + 1) - baseFloor(z - 1)) * 0.35)
+    const steep = THREE.MathUtils.smoothstep(Math.abs(x), valley(z) - 4, valley(z) + 6) * 0.8 + Math.min(0.5, Math.abs(baseFloor(z + 1) - baseFloor(z - 1)) * 0.35)
     c.copy(shallow).lerp(low, THREE.MathUtils.smoothstep(-y, 0, 60)).lerp(cliff, Math.min(1, steep))
     col.set([c.r, c.g, c.b], i * 3)
   }
@@ -377,7 +419,7 @@ function sand() {
     for (let i = 0; i < 50000; i++) { const v = rnd(150, 255); q.fillStyle = `rgba(${v},${v},${v},.35)`; q.fillRect(rnd(w), rnd(h), 2, 2) }
   })
   map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.repeat.set(16, 74)
+  map.repeat.set(21, 147.5)
   const m = new THREE.Mesh(g, underwaterMaterial(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1 })))
   m.receiveShadow = true
   return m
@@ -393,15 +435,6 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
   const wreckLamp = new THREE.PointLight('#ffb866', 0, 24, 1.3)
   wreckLamp.position.set(WRECK[0] - 0.9, WRECK[1] + 2.2, WRECK[2] + 1.6)
   group.add(wreckLamp)
-  /** the city gate again, hanging upside down where no gate should be */
-  const wrongGate = () => {
-    const k = new Kit()
-    gate(k, [])
-    const g = k.build()
-    g.rotation.z = Math.PI
-    g.position.set(0, -53, -420)
-    group.add(g)
-  }
   const steps = [
     () => void group.add(sand()),
     zone((k) => gate(k, solids)),
@@ -410,15 +443,15 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
     zone((k) => wild(k, -30, -88, 0)),
     () => { const a = armillary(solids); rings = a.rings; group.add(a.g) },
     zone((k) => wreck(k, solids)),
-    zone((k) => wild(k, -90, -155, 0.2)),
+    zone((k) => { wild(k, -90, -155, 0.2); reseed(1753848134) }),
     zone((k) => temple(k, solids)),
     zone((k) => wild(k, -155, -235, 0.5)),
     zone((k) => habitat(k, group, solids)),
     zone((k) => beacon(k, solids)),
     zone((k) => wild(k, -235, -300, 0.7)),
-    zone((k) => wild(k, -300, -372, 1)),
+    zone((k) => wild(k, -300, EDGE + 6, 1, 1.7)),
     zone((k) => abyss(k, solids, beaconLamp)),
-    wrongGate,
+    zone((k) => plain(k, solids)),
   ]
   for (let i = 0; i < steps.length; i++) {
     steps[i]()
@@ -426,8 +459,12 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
     await new Promise((r) => setTimeout(r))
     if (!alive()) return null
   }
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14), beaconLamp)
-  bulb.position.set(BEACON[0], BEACON[1] + 16.7, BEACON[2])
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.42 * BIG, 20, 14), beaconLamp)
+  bulb.position.set(BEACON[0], BEACON[1] + 16.7 * BIG, BEACON[2])
   group.add(bulb)
+  // and the light it throws over the basin
+  const glow = new THREE.PointLight('#ffb37a', 120, 52, 1.35)
+  glow.position.set(BEACON[0] - 3, BEACON[1] + 15, BEACON[2] + 12)
+  group.add(glow)
   return { group, solids, rings, beaconLamp, wreckLamp }
 }

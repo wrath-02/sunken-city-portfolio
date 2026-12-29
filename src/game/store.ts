@@ -20,16 +20,14 @@ interface GameState {
   touring: boolean
   sound: boolean
   touch: boolean
-  /** what VEX or ZYREX is saying right now */
-  line: { who: 'VEX' | 'ZYREX'; text: string } | null
-  /** ZYREX has taken over the radio */
-  possessed: boolean
+  /** what VEX is saying right now */
+  line: string | null
   /** hull number of the current submarine */
   vessel: number
   /** past the beacon, before the end: free, being eaten, or already in the dark */
   fate: 'free' | 'taken' | 'gone'
-  /** 'lost' past the edge; 'call' once MATSYA-01 is the only thing on the air */
-  signal: 'ok' | 'lost' | 'call'
+  /** 'weak' past the last line, 'lost' further out; 'call' once MATSYA-01 is the only thing on the air */
+  signal: 'ok' | 'weak' | 'lost' | 'call'
   /** depth in metres where the last submarine was taken */
   lostAt: number
   set: (patch: Partial<GameState>) => void
@@ -68,7 +66,6 @@ export const useGame = create<GameState>((set) => ({
   sound: true,
   touch: window.matchMedia('(pointer: coarse)').matches,
   line: null,
-  possessed: false,
   vessel: savedVessel(),
   fate: 'free',
   signal: 'ok',
@@ -79,7 +76,7 @@ export const useGame = create<GameState>((set) => ({
 /** the old submarine is gone; the next one gets the next number */
 export function nextVessel() {
   const { vessel, set } = useGame.getState(), n = vessel + 1
-  set({ vessel: n, possessed: false })
+  set({ vessel: n })
   try {
     localStorage.setItem(VESSEL, String(n))
   } catch {
