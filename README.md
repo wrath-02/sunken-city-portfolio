@@ -49,7 +49,9 @@ The contact form uses [Web3Forms](https://web3forms.com). Copy `.env.example` to
 - **React 18, TypeScript and Vite** for the app and the interface.
 - **three.js**, used directly, for the world. The title screen appears first and the 3D code loads behind it.
 - **Zustand** for the state shared between the game and the interface.
-- **No 3D model files.** The city, the submarine and everything alive are generated in code. Signs and carvings are painted onto canvases.
+- **Mostly generated in code:** the city, the submarine, the jellyfish and the monsters. Signs and carvings are painted onto canvases.
+- **Scanned models at the shipwreck.** The ship, chests, corals, reef, turtle and fish, and the sharks round the habitat, are real scans and artist-made models, compressed to about 15 MB (4 MB on phones) and loaded in the background. Add `?old` to the address to see the wreck without them. Thank you to [everyone who made them](public/models/CREDITS.md).
+- **Real animals past the last line.** The megalodon is a sculpted great white with rows of a real, scanned megalodon tooth; the unknown creature is a real fish, the warasubo eel goby, bent along its own trail; MATSYA-01 is this game's own submarine, crushed and rusted by code, under one of those teeth.
 - **Custom shaders** for the light on the seabed, the swaying weeds and the swimming animals, with ambient occlusion from [N8AO](https://github.com/N8python/n8ao).
 - **It adapts to the machine.** Picture quality steps down by itself if frames are slow, and reduced-motion settings are respected.
 

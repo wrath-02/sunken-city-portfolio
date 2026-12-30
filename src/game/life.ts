@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { uTime, rnd } from './kit'
 import { fishGeometry } from './parts'
 import { EDGE, floorAt } from './layout'
+import type { Fish } from './real'
+import type { Eel } from './deep'
 
 /** Everything that moves by itself: fish, jellyfish, bubbles, drifting specks,
  *  light shafts, and the thing in the trench. */
@@ -9,6 +11,9 @@ const SCHOOLS: [number, number, number, string, number][] = [
   [-13, 10, 4, '#f08a3c', 4], [5, 9.5, 5, '#e9c25a', 3], [-6, 19, 2, '#9fc3cf', 6], [9, 6, -30, '#e9c25a', 3.4], [-9, 8, -30, '#cfd9d2', 3.6], [3, 14, -16, '#cfd9d2', 6], [-4, 9, -54, '#f08a3c', 5],
   [-9, -4, -104, '#f08a3c', 4], [15, -2, -106, '#e9c25a', 4], [-24, -8, -132, '#cfd9d2', 5], [17, -26, -180, '#8fb7c9', 5], [-15, -22, -196, '#8fb7c9', 5], [-8, -42, -256, '#7fa6b4', 4],
 ]
+
+/** which fish each school is, once the real ones have arrived, and how long */
+const KIND: [keyof Fish, number][] = [['clown', 0.42], ['tang', 0.55], ['sardine', 0.6], ['tang', 0.55], ['snapper', 0.8], ['sardine', 0.6], ['clown', 0.42], ['angel', 0.62], ['tang', 0.6], ['snapper', 0.95], ['snapper', 0.9], ['sardine', 0.65], ['angel', 0.75]]
 
 export function buildLife(density: number) {
   const group = new THREE.Group()
@@ -23,7 +28,7 @@ export function buildLife(density: number) {
     m.frustumCulled = false
     group.add(m)
     const fish = [...Array(per)].map(() => ({ x: rnd(-3.4, 3.4), y: rnd(-1.3, 1.3), z: rnd(-2.4, 2.4), p: rnd(6.3), s: rnd(0.6, 1.2) }))
-    return { m, x, y, z, r, fish }
+    return { m, x, y, z, r, fish, k: 1 }
   })
 
   /* jellyfish */
@@ -109,6 +114,7 @@ export function buildLife(density: number) {
 
   /* a very long eel nobody has a name for, only ever half seen */
   const ZN = 90
+  let eel: Eel | null = null
   const body = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshStandardMaterial({ color: '#16282c', roughness: 0.5 }), ZN)
   const fins = new THREE.InstancedMesh(new THREE.ConeGeometry(0.34, 1.7, 4).scale(0.25, 1, 1).translate(0, 1.4, 0), new THREE.MeshStandardMaterial({ color: '#2b1a1c', roughness: 0.6 }), ZN)
   const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff4a32' }), ZN * 2)
@@ -127,10 +133,10 @@ export function buildLife(density: number) {
   const flee = (sub: THREE.Vector3) => {
     if (run) return
     const on = path(loopAt + 0.02, new THREE.Vector3()).sub(head).normalize()
-    const pts = [head.clone(), head.clone().add(new THREE.Vector3(on.x * 4, 1.2, -5))]
+    const pts = [head.clone(), head.clone().add(new THREE.Vector3(on.x * 7, 1, on.z * 4 - 3)), head.clone().add(new THREE.Vector3(on.x * 7, 2, -11))]
     // if you are between it and the deep, it goes past you, not through you
     if (sub.z < head.z - 3) pts.push(new THREE.Vector3(sub.x + (head.x < sub.x ? -7 : 7), sub.y + 2, sub.z))
-    const from = Math.min(head.z, sub.z) - 18
+    const from = Math.min(head.z, sub.z) - 20
     pts.push(...[[0, -74, EDGE - 88], [4, -76, EDGE - 112], [-4, -79, EDGE - 140], [2, -81, EDGE - 170], [0, -84, EDGE - 215], [0, -88, EDGE - 270]].filter((p) => p[2] < from).map((p) => new THREE.Vector3(...(p as [number, number, number]))))
     const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal')
     curve.arcLengthDivisions = 600
@@ -141,6 +147,10 @@ export function buildLife(density: number) {
 
   return {
     group,
+    /** swap the stand-ins for real fish */
+    stock(f: Fish) { schools.forEach((s, i) => { const [n, k] = KIND[i % KIND.length]; s.m.geometry = f[n].geo; s.m.material = f[n].mat as THREE.MeshStandardMaterial; s.k = k * 1.5 }) },
+    /** the real creature takes over from the stand-in */
+    hatch(e: Eel) { eel = e; group.add(e.mesh); for (const m of [body, fins, dots, ...eyes]) m.visible = false },
     zyrex: head,
     flee,
     fleeing: () => run !== null,
@@ -151,11 +161,12 @@ export function buildLife(density: number) {
         if (!s.m.visible) continue
         const a = t * 0.16 + s.x, cx = s.x + Math.cos(a) * s.r, cz = s.z + Math.sin(a) * s.r
         s.fish.forEach((f, i) => {
-          P.set(cx + f.x, s.y + f.y + Math.sin(t + f.p) * 0.12, cz + f.z)
+          const wide = s.k === 1 ? 1 : 1.55
+          P.set(cx + f.x * wide + Math.sin(t * 0.37 + f.p * 2) * 0.5, s.y + f.y * wide + Math.sin(t + f.p) * 0.12, cz + f.z * wide + Math.cos(t * 0.31 + f.p * 3) * 0.5)
           // scatter away from the sub
           const dx = P.x - sub.x, dy = P.y - sub.y, dz = P.z - sub.z, d = Math.hypot(dx, dy, dz)
           if (d < 4.5) { const push = (4.5 - d) * 0.9 / Math.max(d, 0.1); P.x += dx * push; P.y += dy * push; P.z += dz * push }
-          s.m.setMatrixAt(i, M.compose(P, Q.setFromEuler(E.set(0, -a + Math.PI + Math.sin(t * 7 + f.p) * 0.16, 0)), S.setScalar(f.s)))
+          s.m.setMatrixAt(i, M.compose(P, Q.setFromEuler(E.set(0, -a + Math.PI + (s.k === 1 ? Math.sin(t * 7 + f.p) * 0.16 : Math.sin(t * 0.7 + f.p) * 0.22), 0)), S.setScalar(f.s * s.k)))
         })
         s.m.instanceMatrix.needsUpdate = true
       }
@@ -197,7 +208,8 @@ export function buildLife(density: number) {
         if (run.at >= run.length) run.gone = true
       }
       const lurking = cam.z < EDGE + 50 && !run?.gone
-      for (const m of [body, fins, dots, ...eyes]) m.visible = lurking
+      if (eel) eel.mesh.visible = lurking
+      else for (const m of [body, fins, dots, ...eyes]) m.visible = lurking
       const a0 = (loopAt = t * 0.26)
       if (!run) path(a0, head)
       if (!lurking) return
@@ -208,6 +220,7 @@ export function buildLife(density: number) {
           B.copy(i ? trail[i - 1] : A.clone().add(run.curve.getTangentAt(Math.min(1, run.at / run.length))))
         } else { path(a, A); path(a + 0.02, B) }
         A.y += Math.sin(i * 0.22 - t * 2) * 0.5 * u
+        if (eel) { eel.spine[i].copy(A); continue }
         const w = 1.25 * (i < 7 ? 0.62 + 0.38 * Math.sin((i / 7) * 1.57) : 1 - Math.pow(u, 1.8) * 0.93)
         L.lookAt(A, B, up); Q.setFromRotationMatrix(L)
         body.setMatrixAt(i, M.compose(A, Q, S.set(w * 0.85, w, Math.max(w * 1.15, 0.42))))
@@ -216,7 +229,8 @@ export function buildLife(density: number) {
         for (const s of [0, 1]) dots.setMatrixAt(i * 2 + s, M.compose(P.copy(A).addScaledVector(side, (s ? 1 : -1) * w * 0.84), Q, S.setScalar(i % 4 || i < 8 ? 0 : 1)))
         if (i === 1) eyes.forEach((e, s) => e.position.copy(A).addScaledVector(side, (s ? 1 : -1) * w * 0.62).add(P.set(0, w * 0.5, 0)))
       }
-      for (const m of [body, fins, dots]) m.instanceMatrix.needsUpdate = true
+      if (eel) eel.update(dt, run ? 1 : 0)
+      else for (const m of [body, fins, dots]) m.instanceMatrix.needsUpdate = true
     },
   }
 }

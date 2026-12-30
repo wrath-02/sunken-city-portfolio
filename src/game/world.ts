@@ -8,6 +8,7 @@ import { BEACON, DISCOVERIES, EDGE, HAB, QUARTERS, ROUTE, TABLET_GAP, TEMPLE_DOO
 import { abyss, plain } from './abyss'
 import { BERTH, chest, galleon, perch } from './galleon'
 import { gate } from './gate'
+import { OLD, seabedMaterial, shipSolids, type Spot } from './real'
 
 /** axis-aligned blocker: centre x/z, half extents, top and bottom height */
 export interface Solid { x: number; z: number; hx: number; hz: number; top: number; low?: number }
@@ -18,6 +19,12 @@ export interface World {
   beaconLamp: THREE.MeshBasicMaterial
   /** the one light still on inside MATSYA-01 */
   wreckLamp: THREE.PointLight
+  /** the simple MATSYA-01, until the real one arrives */
+  first: THREE.Object3D
+  /** where rocks and corals go around the ship */
+  spots: Spot[]
+  /** the shipwreck built from code, for when the real models cannot be loaded */
+  spare: () => void
 }
 
 const upper = (s: string) => s.toUpperCase()
@@ -78,15 +85,16 @@ function armillary(solids: Solid[]) {
   return { g, rings }
 }
 
-function wreck(k: Kit, solids: Solid[]) {
-  galleon(k, solids)
+function wreck(k: Kit, solids: Solid[], models: boolean) {
+  if (models) shipSolids(solids)
+  else galleon(k, solids)
   DISCOVERIES.filter((d) => d.kind === 'project').forEach((d, i) => {
     const p = projects.find((q) => q.id === d.ref)!, [x, y, z] = d.at, lean = [0.05, -0.04, 0.03, -0.05][i % 4]
-    if (y > -13) perch(k, x, y - 1.4, z - 1.3)
+    if (y > -13 && !models) perch(k, x, y - 1.4, z - 1.3)
     k.at(x, y - 1.5, z, d.face, () => k.pose(new THREE.Matrix4().makeRotationZ(lean), () => {
-      chest(k, 6, [0.62, 0, 0.5, 0][i % 4])
+      if (!models) chest(k, 6, [0.62, 0, 0.5, 0][i % 4])
       k.box(4.9, 1.42, 0.08, '#a67a38', 0, 0.94, 0.09, 'metal', 0.03)
-      k.panel(4.7, 1.24, carve(4.7, 1.24, p.title, p.stack.slice(0, 3).join('  ·  ').toUpperCase(), '#d9b266', '#2b1c0c', 210), 0, 0.94, 0.14, { glow: 0.26 })
+      k.panel(4.7, 1.24, carve(4.7, 1.24, p.title, p.stack.slice(0, 3).join('  ·  ').toUpperCase(), models ? '#c49a50' : '#d9b266', models ? '#1d1207' : '#2b1c0c', 210), 0, 0.94, 0.14, { glow: models ? 0.3 : 0.26 })
     }))
     solids.push({ x, z: z - 1, hx: 3, hz: 1.6, top: y + 1.6 })
   })
@@ -378,7 +386,7 @@ function nearRoute(x: number, z: number) {
   return false
 }
 
-function wild(k: Kit, z0: number, z1: number, deep: number, spread = 1) {
+function wild(k: Kit, z0: number, z1: number, deep: number, spread = 1, spots?: Spot[]) {
   const L = z0 - z1, side = () => pick([-1, 1])
   const clear = (x: number, z: number) => {
     if (Math.hypot(x - HAB[0], z - HAB[2]) < 12 || Math.hypot(x + 35, z + 262) < 12) return false
@@ -392,14 +400,15 @@ function wild(k: Kit, z0: number, z1: number, deep: number, spread = 1) {
     for (let i = 0; i < n; i++) { const x = side() * rnd(a, b) * spread, z = rnd(z1, z0); if (clear(x, z)) f(x, floorAt(x, z), z) }
   }
   const GLOW = ['#59e0c0', '#4fb6e8', '#f2c14e']
-  place(L * 0.32, (x, y, z) => rock(k, x, y, z, rnd(0.6, 3)), 13, 34)
-  place(L * 0.18, (x, y, z) => rock(k, x, y - 1, z, rnd(3, 7), rnd(0.8, 1.7)), 33, 44)
-  place(L * (deep > 0.6 ? 0.35 : 0.95), (x, y, z) => coral(k, x, y, z, rnd(0.7, 1.7)), deep > 0 ? 3 : 5.6, 20)
+  const stone = (x: number, y: number, z: number, s: number, tall?: number) => (spots ? void spots.push({ kind: 'rock', x, y, z, s }) : rock(k, x, y, z, s, tall))
+  place(L * 0.32, (x, y, z) => stone(x, y, z, rnd(0.6, 3)), 13, 34)
+  place(L * 0.18, (x, y, z) => stone(x, y - 1, z, rnd(3, 7), rnd(0.8, 1.7)), 33, 44)
+  place(L * (deep > 0.6 ? 0.35 : 0.95), (x, y, z) => { const s = rnd(0.7, 1.7); if (spots) spots.push({ kind: 'coral', x, y, z, s }); else coral(k, x, y, z, s) }, deep > 0 ? 3 : 5.6, 20)
   if (deep > 0.3) place(L * 0.7, (x, y, z) => coral(k, x, y, z, rnd(0.8, 2.2), pick(GLOW)), 4, 26)
-  place(L * (deep > 0.6 ? 0.16 : 0.42), (x, y, z) => weed(k, x, y, z, rnd(2, deep ? 8 : 6), deep > 0.3 ? ['#2f5a4c', '#3f7058', '#294a48'] : undefined), 6.4, 26)
+  place(L * (deep > 0.6 ? 0.16 : 0.42), (x, y, z) => spots ? void spots.push({ kind: 'weed', x, y, z, s: rnd(2.4, 8) }) : weed(k, x, y, z, rnd(2, deep ? 8 : 6), deep > 0.3 ? ['#2f5a4c', '#3f7058', '#294a48'] : undefined), 6.4, 26)
 }
 
-function sand() {
+function sand(lite: boolean) {
   // 60 in front of the gate, to well past MATSYA-01
   const W = 170, H = 1200, g = new THREE.PlaneGeometry(W, H, 144, 1000).rotateX(-Math.PI / 2).translate(0, 0, 60 - H / 2)
   const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color()
@@ -413,37 +422,40 @@ function sand() {
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3))
   g.computeVertexNormals()
-  const map = canvasTexture(1024, 1024, (q, w, h) => {
+  const old = () => { const map = canvasTexture(1024, 1024, (q, w, h) => {
     q.fillStyle = '#eee'
     q.fillRect(0, 0, w, h)
     for (let i = 0; i < 50000; i++) { const v = rnd(150, 255); q.fillStyle = `rgba(${v},${v},${v},.35)`; q.fillRect(rnd(w), rnd(h), 2, 2) }
   })
   map.wrapS = map.wrapT = THREE.RepeatWrapping
   map.repeat.set(21, 147.5)
-  const m = new THREE.Mesh(g, underwaterMaterial(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1 })))
+  return underwaterMaterial(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1 })) }
+  // the drawn sand used this many random numbers; the city after it depends on them
+  if (!OLD) for (let i = 0; i < 150000; i++) rnd()
+  const m = new THREE.Mesh(g, OLD ? old() : seabedMaterial(lite))
   m.receiveShadow = true
   return m
 }
 
 /** Builds zone by zone, yielding between them so the title screen stays alive. */
-export async function buildWorld(onProgress: (p: number) => void, alive: () => boolean): Promise<World | null> {
+export async function buildWorld(onProgress: (p: number) => void, alive: () => boolean, lite = false): Promise<World | null> {
   reseed(7)
-  const group = new THREE.Group(), solids: Solid[] = []
-  let rings: THREE.Object3D[] = []
+  const group = new THREE.Group(), solids: Solid[] = [], spots: Spot[] = []
+  let rings: THREE.Object3D[] = [], first = new THREE.Object3D()
   const zone = (fn: (k: Kit) => void) => () => { const k = new Kit(); fn(k); group.add(k.build()) }
   const beaconLamp = new THREE.MeshBasicMaterial({ color: '#ff5a36' })
   const wreckLamp = new THREE.PointLight('#ffb866', 0, 24, 1.3)
   wreckLamp.position.set(WRECK[0] - 0.9, WRECK[1] + 2.2, WRECK[2] + 1.6)
   group.add(wreckLamp)
   const steps = [
-    () => void group.add(sand()),
+    () => void group.add(sand(lite)),
     zone((k) => gate(k, solids)),
     zone((k) => avenue(k, solids)),
     zone((k) => wild(k, 24, -30, 0)),
     zone((k) => wild(k, -30, -88, 0)),
     () => { const a = armillary(solids); rings = a.rings; group.add(a.g) },
-    zone((k) => wreck(k, solids)),
-    zone((k) => { wild(k, -90, -155, 0.2); reseed(1753848134) }),
+    zone((k) => wreck(k, solids, !OLD)),
+    zone((k) => { wild(k, -90, -155, 0.2, 1, OLD ? undefined : spots); reseed(1753848134) }),
     zone((k) => temple(k, solids)),
     zone((k) => wild(k, -155, -235, 0.5)),
     zone((k) => habitat(k, group, solids)),
@@ -451,7 +463,7 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
     zone((k) => wild(k, -235, -300, 0.7)),
     zone((k) => wild(k, -300, EDGE + 6, 1, 1.7)),
     zone((k) => abyss(k, solids, beaconLamp)),
-    zone((k) => plain(k, solids)),
+    zone((k) => { first = plain(k, solids) }),
   ]
   for (let i = 0; i < steps.length; i++) {
     steps[i]()
@@ -466,5 +478,5 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
   const glow = new THREE.PointLight('#ffb37a', 120, 52, 1.35)
   glow.position.set(BEACON[0] - 3, BEACON[1] + 15, BEACON[2] + 12)
   group.add(glow)
-  return { group, solids, rings, beaconLamp, wreckLamp }
+  return { group, solids, rings, beaconLamp, wreckLamp, spots, first, spare: () => zone((k) => { wreck(k, [], false); for (const s of spots) (s.kind === 'rock' ? rock : s.kind === 'weed' ? weed : coral)(k, s.x, s.y, s.z, s.s) })() }
 }

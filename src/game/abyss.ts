@@ -215,14 +215,18 @@ export function abyss(k: Kit, solids: Solid[], lamp: THREE.Material) {
   }
 }
 
-/** Open sea floor behind the pass: a few boulders, and MATSYA-01 a long way in */
+/** Open sea floor behind the pass: a few boulders, and MATSYA-01 a long way in.
+ *  Returns the simple wreck, which gives way to the real one (deep.ts) once that has loaded. */
 export function plain(k: Kit, solids: Solid[]) {
-  const [X, Y, Z] = WRECK
-  for (const [x, z, s] of [[0, 0, 5.2], [4.6, -2, 3.4], [-4.8, 1.4, 3.6], [-1, -4, 4], [7.4, 2, 2]]) rock(k, X + x, floorAt(X, Z) - 1.4, Z + z, s, 0.62)
-  firstSub(k)
+  const [X, Y, Z] = WRECK, old = new Kit()
+  for (const [x, z, s] of [[0, 0, 5.2], [4.6, -2, 3.4], [-4.8, 1.4, 3.6], [-1, -4, 4], [7.4, 2, 2]]) rock(old, X + x, floorAt(X, Z) - 1.4, Z + z, s, 0.62)
+  firstSub(old)
+  const first = old.build()
+  k.group.add(first)
   solids.push({ x: X, z: Z, hx: 5.4, hz: 2.6, top: Y + 3.4 })
   for (let i = 0; i < 110; i++) {
     const z = rnd(Z - 190, EDGE - 205), s = rnd() < 0.5 ? -1 : 1, x = s * rnd(10, 66)
     rock(k, x, floorAt(x, z) - 0.6, z, rnd(0.8, 4.2), rnd(0.4, 1.5))
   }
+  return first
 }

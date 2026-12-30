@@ -389,8 +389,16 @@ export function buildMega() {
   })
   mesh(scrap, bend(new THREE.MeshStandardMaterial({ map: plate, roughness: 0.7, side: THREE.DoubleSide })))
 
+  /** the real one (deep.ts) takes over the same group, jaws and fog */
+  let real: ((eyes: number) => void) | null = null
+  const become = (body: THREE.Object3D, look: (eyes: number) => void) => {
+    for (const o of group.children) o.visible = false
+    group.add(body)
+    real = look
+  }
   /** eyes: 0 shut, 1 lit. reach: 0 arms folded under the chin, 1 thrown wide open */
   const pose = (t: number, eyes: number, reach: number) => {
+    if (real) return real(eyes)
     gaze.color.setScalar(eyes * 1.7)
     for (const { shoulder, elbow, phase } of arms) {
       const idle = Math.sin(t * 1.9 + phase)
@@ -399,5 +407,5 @@ export function buildMega() {
     }
   }
   pose(0, 1, 0)
-  return { group, uGape, pose }
+  return { group, uGape, uHaze, plate, become, pose }
 }

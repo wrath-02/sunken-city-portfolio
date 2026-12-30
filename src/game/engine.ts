@@ -17,6 +17,8 @@ import { buildSub } from './parts'
 import { bite, blackout, crash, dash, distress, driveSound, foundSound, growl, hold, passBy, rising, scanSound, scream, sonar, staticSound } from './sound'
 import { discover, nextVessel, useGame } from './store'
 import { LINES, hush, say, vesselName, zoneLine } from './radio'
+import { OLD, loadReal, weather, type Real } from './real'
+import { loadDeep, type Deep } from './deep'
 import { buildWorld } from './world'
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils
@@ -66,13 +68,14 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   if (!alive()) return null
 
   const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' })
-  let ratio = Math.min(devicePixelRatio, lite ? 1.4 : 2)
+  // past about four million pixels a frame nobody sees the difference, but the machine does
+  let ratio = Math.min(devicePixelRatio, lite ? 1.4 : 2, Math.max(1, Math.sqrt(3.9e6 / (innerWidth * innerHeight))))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.05
 
-  const built = await buildWorld((progress) => game().set({ progress }), alive)
+  const built = await buildWorld((progress) => game().set({ progress }), alive, lite)
   if (!built) { renderer.dispose(); return null }
   const world = built
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(54, 1, 0.1, 1100)
@@ -498,7 +501,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
       eyes = near ? 1 : 0.8 * smoothstep(strike, EYES, EYES + 0.35) * (1 - smoothstep(strike, SHUT - 0.1, SHUT))
       reach = near ? smoothstep(a, 0, 0.5) : 0.1
       // far off and creeping closer; then a beat in your face, and the lunge
-      const gap = (near ? 21 * (1 - a * a * a) : lerp(52, 38, strike / SNAP)) * S
+      const gap = (near ? (deep ? 33 : 21) * (1 - a * a * a) : lerp(52, 38, strike / SNAP)) * S
       // head down while the jaws open, so the eyes stay on you; then up and over
       const nod = near ? 0.16 + 0.2 * smoothstep(a, 0.05, 0.5) - 0.36 * smoothstep(a, 0.68, 1) : 0
       mega.group.visible = strike > EYES - 0.1
@@ -672,6 +675,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     // two places get a light of their own: the giants at the gate, and the galleon
     const lit = over ? 0 : Math.max(smoothstep(cz, -26, 4), 0.85 * grave)
     if (cz > -45) watch.position.set(0, 15.5, 21)
+    else if (real) watch.position.set(-3, -4, -107)
     else watch.position.set(-9, -1, -96)
     // the water clears a little while she crosses, so you see all of her
     fog.density = (0.0195 + k * 0.006) * (1 - (across ? 0.5 : 0.42) * looking) * (1 - 0.6 * pin)
@@ -684,7 +688,11 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     if (close) fog.density *= over ? lerp(1, 0.5, smoothstep(strike, RISE, BITE - 0.6)) : 0.55
     sun.intensity = (3.2 * Math.pow(1 - k, 1.5) + 0.3) * alight
     hemi.intensity = (lerp(1.45, 0.8, k) + (over ? 2.6 : close ? 3.4 : hunt >= 0 && hunt < PASS ? 3.8 * looking : 0)) * alight * alight
-    watch.intensity = 46 * lit * alight
+    watch.intensity = (real && cz < -45 ? 90 : 46) * lit * alight
+    if (real) watch.color.set(cz < -45 && pin < 0.01 ? '#dcecf2' : '#a9dcff')
+    // the first submarine lies in a little cold light, so the spire over it shows from far off
+    const tomb = deep && !over && strike < 0 ? 1 - smoothstep(cam.position.distanceTo(wreck), 34, 78) : 0
+    if (tomb > 0) { watch.position.set(WRECK[0] - 7, WRECK[1] + 15, WRECK[2] + 5); watch.intensity = 85 * tomb * alight; watch.color.set('#9fd0e6') }
     if (pin > 0.01) {
       // enough light travelling behind it to see its shape
       V.copy(cam.position).sub(life.zyrex)
@@ -753,6 +761,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     p.style.opacity = show ? '1' : '0'
   }
 
+  let real: Real | null = null, deep: Deep | null = null
   let last = performance.now(), raf = 0, slow = 0, n = 0, avg = 16, settled = 0
   function loop(now: number) {
     raf = requestAnimationFrame(loop)
@@ -799,6 +808,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     const dark = mood(dt)
     mega.pose(t, eyes, reach)
     life.update(t, dt, cam.position, pos, heading, vel.f)
+    real?.update(t, dt, cam.position, pos)
+    deep?.update(cam.position)
     aliens.update(t, dt, cam.position, pos, hunt >= 0 || strike >= 0)
     const z = byId('secret:zyrex')!
     z.at = life.zyrex.toArray() as Vec3
@@ -842,6 +853,16 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   settled = performance.now()
   raf = requestAnimationFrame(loop)
 
+  // the real models follow in the background; without them the old wreck stands in
+  let gone = false
+  if (!OLD) loadReal(renderer, scene, cam, world.spots, lite, () => !gone && alive(), life.stock).then((r) => {
+    real = r
+    if (r) weather(sub, r.env)
+    settled = performance.now(); avg = 18
+    // then what waits past the last line; its own stand-ins stay if this part fails
+    if (r) loadDeep(renderer, scene, cam, lite, () => !gone && alive(), r, mega, world.group, world.first, world.solids, life.hatch).then((d) => { deep = d; settled = performance.now(); avg = 18 }).catch((e) => console.warn('the deep did not load', e))
+  }).catch((e) => { console.warn('models did not load', e); if (!gone) world.spare() })
+
   const engine: Engine = {
     start() {
       game().set({ phase: 'play' })
@@ -850,6 +871,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     },
     scan, close, travel, visit, tour, cancel,
     dispose() {
+      gone = true
       cancelAnimationFrame(raf)
       removeEventListener('resize', resize)
       removeEventListener('keydown', down)
@@ -867,6 +889,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   if (import.meta.env.DEV) {
     Object.assign(window, {
       __game: {
+        ready: () => OLD || !!real, deep: () => OLD || !!deep, scene,
         engine, store: useGame, renderer, blocked, floorAt, ROUTE, DISCOVERIES, parkFor, ZONES,
         jump(x: number, y: number, z: number, h: number) { cancel(); park = null; chase = -1; pin = 0; pos.set(x, y, z); heading = h; behind() },
         peril: () => ({ edge, seenWreck, hunt, strike, lost, fleeing: life.fleeing(), chase, cam: cam.position.toArray(), zyrex: life.zyrex.toArray(), mega: mega.group.position.toArray(), gape: mega.uGape.value }),

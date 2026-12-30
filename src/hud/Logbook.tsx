@@ -27,6 +27,7 @@ export default function Logbook({ engine }: { engine: Engine }) {
             </ul>
           </section>
         ))}
+        <p><a href="/models/CREDITS.md" target="_blank" rel="noreferrer">Who made the ship, the reef and the fish</a></p>
       </div>
     </aside>
   )

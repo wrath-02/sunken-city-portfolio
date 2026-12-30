@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { Kit, canvasTexture } from './kit'
 import { floorAt } from './layout'
 
-/** The few small things that live past the last notice. They watch the
+/** The few small things that live past the last notice and the skeleton behind it. They watch the
  *  submarine, and they all hide a moment before she arrives. */
 const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k
 
@@ -37,11 +37,11 @@ function eye(k: Kit, x: number, y: number, z: number, r: number) {
 }
 
 /* eyes on stalks, rooted in the sand: x, z */
-const STALKS: [number, number][] = [[8.5, -447], [10.4, -448.6], [-11, -550], [-8, -722]]
+const STALKS: [number, number][] = [[8.5, -614], [10.4, -615.6], [-11, -664], [-8, -722]]
 /* three-legged walkers: x, z, size */
-const WALKERS: [number, number, number][] = [[-6.4, -533, 1.25], [-9, -770, 1.3]]
+const WALKERS: [number, number, number][] = [[-6.4, -640, 1.25], [-9, -770, 1.3]]
 /* gliders, each on its own: centre, radius */
-const GLIDERS: [number, number, number, number][] = [[2, -78, -500, 12], [1, -84, -690, 11]]
+const GLIDERS: [number, number, number, number][] = [[2, -80, -624, 9], [1, -84, -696, 11]]
 
 export function buildAliens() {
   const group = new THREE.Group()
@@ -134,7 +134,7 @@ export function buildAliens() {
   return {
     group,
     update(t: number, dt: number, cam: THREE.Vector3, sub: THREE.Vector3, scared: boolean) {
-      group.visible = cam.z < -393
+      group.visible = cam.z < -530
       if (!group.visible) return
       fear += ((scared ? 1 : 0) - fear) * (1 - Math.exp(-dt * (scared ? 3.5 : 0.5)))
 

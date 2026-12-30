@@ -158,10 +158,10 @@ export function rock(k: Kit, x: number, y: number, z: number, s: number, tall = 
 }
 
 /* ------------------------------------------------------------- the sub --- */
-export function buildSub(name: string) {
-  const sub = new THREE.Group(), k = new Kit()
+/** hull, tower, fins and fittings. MATSYA-01 is the same boat, with its name further aft. */
+export function subBody(k: Kit, plate: THREE.Texture, plateAt = -0.2, fine = 48) {
   const hull = [[0, -2.1], [0.5, -2.02], [0.92, -1.6], [1.1, -0.9], [1.12, 0.3], [0.95, 1.3], [0.55, 2.1], [0.2, 2.45], [0, 2.5]].map((a) => new THREE.Vector2(a[0], a[1]))
-  k.geo(new THREE.LatheGeometry(new THREE.SplineCurve(hull).getPoints(40).map((v) => new THREE.Vector2(Math.max(0, v.x), v.y)), 48), YELLOW, 'paint', 0, 0, 0, Math.PI / 2)
+  k.geo(new THREE.LatheGeometry(new THREE.SplineCurve(hull).getPoints(fine === 48 ? 40 : fine).map((v) => new THREE.Vector2(Math.max(0, v.x), v.y)), fine), YELLOW, 'paint', 0, 0, 0, Math.PI / 2)
   for (const z of [-0.95, 0.55]) k.torus(1.12, 0.05, RED, 0, 0, z, 'paint')
   // rivets
   for (const z of [-0.8, 0.4, 0.7]) for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283; k.geo(tip, '#c98a16', 'metal', Math.cos(a) * 1.115, Math.sin(a) * 1.115, z, 0, 0, 0, 0.024) }
@@ -183,6 +183,11 @@ export function buildSub(name: string) {
   k.box(0.07, 1.5, 0.7, RED, 0, 0.3, 2, 'paint', 0.03)
   k.ball(0.78, '#29454d', 0, 0.1, -1.5, 'glass', 1, 1, 0.85)
   k.torus(0.8, 0.07, BRONZE, 0, 0.1, -1.62)
+  for (const s of [-1, 1]) k.panel(1.25, 0.3, plate, s * 1.125, -0.2, plateAt, { ry: (s * Math.PI) / 2, glow: 0 })
+}
+
+export function buildSub(name: string) {
+  const sub = new THREE.Group(), k = new Kit()
   const paint = (g: CanvasRenderingContext2D, w: number, h: number, name: string) => {
     g.fillStyle = YELLOW
     g.fillRect(0, 0, w, h)
@@ -197,7 +202,7 @@ export function buildSub(name: string) {
     paint(c.getContext('2d')!, c.width, c.height, n)
     plate.needsUpdate = true
   }
-  for (const s of [-1, 1]) k.panel(1.25, 0.3, plate, s * 1.125, -0.2, -0.2, { ry: (s * Math.PI) / 2, glow: 0 })
+  subBody(k, plate)
   sub.add(k.build())
 
   const p = new Kit()
