@@ -201,6 +201,7 @@ function lastLine(k: Kit, solids: Solid[], lamp: THREE.Material) {
   }
 }
 
+/** returns the plain ribs, which give way to a real skeleton */
 export function abyss(k: Kit, solids: Solid[], lamp: THREE.Material) {
   lastLine(k, solids, lamp)
   // further out, what is left of the older warnings
@@ -208,11 +209,15 @@ export function abyss(k: Kit, solids: Solid[], lamp: THREE.Material) {
     [['NO SIGNAL', 'PAST THIS DEPTH'], -7, EDGE - 92, 0.24, 0.75], [['NO SIG_N_AL', 'T_URN BA_CK'], 9, EDGE - 114, -0.32, 1.1], [['IT HEARS', 'THE MOTOR'], -8.5, EDGE - 136, 0.4, 0.35],
   ]
   for (const [lines, x, z, ry, drop] of old) { notice(k, lines, x, z, ry, drop, lamp); solids.push({ x, z, hx: 4.6, hz: 1.6, top: floorAt(x, z) + 7.6 }) }
-  bones(k, EDGE - 146, 6)
+  const carcass = new Kit()
+  bones(carcass, EDGE - 146, 6)
+  const ribs = carcass.build()
+  k.group.add(ribs)
   for (let i = 0; i < 70; i++) {
     const z = rnd(EDGE - 200, EDGE - 14), s = rnd() < 0.5 ? -1 : 1, x = s * rnd(12, 34)
     rock(k, x, floorAt(x, z) - 0.6, z, rnd(1, 4.6), rnd(0.6, 2))
   }
+  return ribs
 }
 
 /** Open sea floor behind the pass: a few boulders, and MATSYA-01 a long way in.

@@ -49,9 +49,10 @@ The contact form uses [Web3Forms](https://web3forms.com). Copy `.env.example` to
 - **React 18, TypeScript and Vite** for the app and the interface.
 - **three.js**, used directly, for the world. The title screen appears first and the 3D code loads behind it.
 - **Zustand** for the state shared between the game and the interface.
-- **Mostly generated in code:** the city, the submarine, the jellyfish and the monsters. Signs and carvings are painted onto canvases.
-- **Scanned models at the shipwreck.** The ship, chests, corals, reef, turtle and fish, and the sharks round the habitat, are real scans and artist-made models, compressed to about 15 MB (4 MB on phones) and loaded in the background. Add `?old` to the address to see the wreck without them. Thank you to [everyone who made them](public/models/CREDITS.md).
-- **Real animals past the last line.** The megalodon is a sculpted great white with rows of a real, scanned megalodon tooth; the unknown creature is a real fish, the warasubo eel goby, bent along its own trail; MATSYA-01 is this game's own submarine, crushed and rusted by code, under one of those teeth.
+- **Built in code:** the city, the submarine, the jellyfish and the two giants at the gate. Signs and carvings are painted onto canvases.
+- **Real surfaces and scans.** Marble, bronze and paint wear by shader, from photographed surfaces: verdigris in the hollows, streaks down the walls, shells in patches. The ship, stones, corals, fish, temple lions, frieze, capitals and fallen colossus are 3D scans and artist-made models, simplified, swapped for lighter copies at a distance, and loaded in the background (about 25 MB, 10 MB on phones). Add `?old` to the address to see the city without them. Thank you to [everyone who made them](public/models/CREDITS.md).
+- **Real animals past the last line.** The megalodon is a sculpted great white with rows of a real, scanned megalodon tooth; the unknown creature is a real fish, the warasubo eel goby, bent along its own trail; MATSYA-01 is this game's own submarine, crushed and rusted by code, under one of those teeth. The whale skeleton, spider crab, giant isopod and stingrays are scans too.
+- **Real sound.** The sea is NOAA's underwater recordings: a reef, whales, breaking ice. The megalodon is a seal, a pilot whale and a humpback, slowed down. Each has a synthesised stand-in if it cannot load. [Sources](public/sounds/CREDITS.md).
 - **Custom shaders** for the light on the seabed, the swaying weeds and the swimming animals, with ambient occlusion from [N8AO](https://github.com/N8python/n8ao).
 - **It adapts to the machine.** Picture quality steps down by itself if frames are slow, and reduced-motion settings are respected.
 
@@ -62,11 +63,14 @@ src/
     engine.ts    Main loop, submarine, camera, autopilot
     layout.ts    Where everything is, worked out from the data
     world.ts     The city
-    parts.ts     The submarine and other props
+    sub.ts       The submarine
+    parts.ts     Columns, tablets and other props
     kit.ts       Building blocks and painted textures
     life.ts      Fish, jellyfish and other residents
     radio.ts     What VEX says
-    sound.ts     Sound effects, made in the browser
+    sound.ts     What you hear, and when
+    surface.ts   How stone, metal and paint age
+    real.ts, reef.ts, relics.ts, deep.ts    Scanned models, and where they go
     store.ts     Shared state
     abyss.ts, aliens.ts, mega.ts    Better found by diving
   hud/         Menus, panels, logbook, contact form, touch controls

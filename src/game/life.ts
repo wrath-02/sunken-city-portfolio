@@ -32,26 +32,59 @@ export function buildLife(density: number) {
   })
 
   /* jellyfish */
-  const bell: THREE.Vector2[] = []
-  for (let i = 0; i <= 12; i++) bell.push(new THREE.Vector2(Math.sin((i / 12) * 1.75) * 0.8, Math.cos((i / 12) * 1.75) * 0.7))
+  /** bell with a scalloped rim and an inner wall, four frilled arms, and a fringe of threads.
+   *  uv: x says which part (0 bell, 1 inside, 2 arm, 3 thread), y how far down it */
+  const jelly = () => {
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], R = density < 1 ? 32 : 64
+    const grid = (nu: number, nv: number, part: number, at: (u: number, v: number) => number[]) => {
+      const o = pos.length / 3, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3()
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+        const u = i / nu, v = j / nv, p = at(u, v), e = 0.004
+        A.fromArray(p); B.fromArray(at(u + e, v)).sub(A); C.fromArray(at(u, Math.min(1, v + e))).sub(A.fromArray(at(u, Math.min(1, v + e) - e))); B.cross(C).normalize()
+        pos.push(...p); nor.push(B.x, B.y, B.z); uv.push(part, v)
+        if (i < nu && j < nv) { const a = o + j * (nu + 1) + i; idx.push(a, a + 1, a + nu + 1, a + 1, a + nu + 2, a + nu + 1) }
+      }
+    }
+    const lobes = (a: number, v: number) => 1 + 0.035 * Math.cos(a * 16) * v ** 6
+    grid(R, 18, 0, (u, v) => { const a = u * 6.2832, t = 0.03 + v * 1.82, r = Math.sin(Math.min(t, 1.72)) * 0.82 * lobes(a, v) - Math.max(0, t - 1.6) * 0.25; return [Math.cos(a) * r, Math.cos(t) * 0.62 - 0.05 * v ** 5 * (1 + Math.cos(a * 16)), Math.sin(a) * r] })
+    grid(R / 2, 8, 1, (u, v) => { const a = u * 6.2832, r = 0.08 + Math.sin(v * 1.5) * 0.6; return [Math.cos(a) * r, 0.36 * Math.cos(v * 1.5) - 0.06, Math.sin(a) * r] })
+    for (let k = 0; k < 4; k++) grid(4, 26, 2, (u, v) => {
+      const a = k * 1.571 + 0.4 + v * 1.4, w = (u - 0.5) * 0.34 * (1 - v * 0.75), ruffle = Math.sin(v * 46 + k + u * 3) * 0.07 * Math.abs(u - 0.5) * 2 * (1 - v * 0.5), r = 0.13 + 0.06 * Math.sin(v * 7 + k)
+      return [Math.cos(a) * r - Math.sin(a) * w + Math.cos(a) * ruffle, 0.12 - v * (1.7 + 0.35 * (k % 2)), Math.sin(a) * r + Math.cos(a) * w + Math.sin(a) * ruffle]
+    })
+    const T = density < 1 ? 14 : 28
+    for (let k = 0; k < T; k++) grid(1, 14, 3, (u, v) => { const a = (k / T) * 6.2832, l = 1.5 + 1.5 * Math.abs(Math.sin(k * 2.4)), w = (u - 0.5) * 0.02 * (1.2 - v); return [Math.cos(a) * 0.76 - Math.sin(a) * w, -0.1 - v * l, Math.sin(a) * 0.76 + Math.cos(a) * w] })
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    g.setIndex(idx)
+    return g
+  }
   const jellyMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: uTime },
-    vertexShader: `uniform float uT; varying vec3 n; varying vec3 v; varying float h; varying float far;
-      void main(){ vec3 p=position; float ph=instanceMatrix[3].x*3.; float b=sin(uT*1.6+ph);
-        p.xz*=1.+b*.14*smoothstep(.7,-.2,p.y); p.y+=b*.08;
-        if(p.y<-.15) p.x+=sin(uT*1.3+p.y*2.4+ph)*.1*(-p.y);
-        h=p.y; vec4 q=modelViewMatrix*instanceMatrix*vec4(p,1.); far=-q.z; v=normalize(-q.xyz); n=normalize(mat3(modelViewMatrix)*mat3(instanceMatrix)*normal); gl_Position=projectionMatrix*q; }`,
-    fragmentShader: `varying vec3 n; varying vec3 v; varying float h; varying float far;
-      void main(){ float f=pow(1.-abs(dot(normalize(n),v)),1.8); vec3 c=mix(vec3(.16,.75,.72),vec3(1.,.62,.42),smoothstep(-.3,.7,h));
-        gl_FragColor=vec4(c*(.5+f*1.2),(.16+f*.6)*(h<-.15?.45:1.)*exp(-far*.022)); }`,
-  })
-  const strands = [...Array(9)].map((_, i) => {
-    const a = (i / 9) * 6.283
-    return new THREE.PlaneGeometry(0.06, 2.6, 1, 12).translate(0, -1.45, 0).rotateY(a).translate(Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45)
+    // the bell squeezes from the rim, coasts, and everything below trails half a beat behind
+    vertexShader: `uniform float uT; varying vec3 n,v,o; varying vec2 part; varying float far,tint;
+      void main(){ vec3 p=position; float ph=instanceMatrix[3].x*3.; part=uv; o=position; tint=fract(ph*.37);
+        float beat=uT*1.7+ph, lag=beat-max(0.,-p.y)*1.5, sq=pow(.5+.5*sin(lag),2.);
+        float rim=uv.x<1.5?smoothstep(.55,-.25,p.y):.75*exp(p.y*.9);
+        p.xz*=1.-sq*.24*rim; p.y+=sq*.1*(uv.x<1.5?smoothstep(.0,.6,p.y)*1.4-rim*.9:.4);
+        float hang=max(0.,-p.y); p.x+=sin(uT*.9+p.y*1.7+ph)*.13*hang; p.z+=cos(uT*.7+p.y*1.4+ph*1.3+p.x)*.11*hang;
+        vec4 q=modelViewMatrix*instanceMatrix*vec4(p,1.); far=-q.z; v=-q.xyz; n=mat3(modelViewMatrix)*mat3(instanceMatrix)*normal; gl_Position=projectionMatrix*q; }`,
+    fragmentShader: `varying vec3 n,v,o; varying vec2 part; varying float far,tint;
+      void main(){ float f=pow(1.-abs(dot(normalize(n),normalize(v))),2.2), a=atan(o.z,o.x), r=length(o.xz);
+        vec3 warm=mix(vec3(1.,.55,.36),vec3(.95,.45,.62),step(.55,tint)), cold=vec3(.26,.66,.86), c; float k;
+        if(part.x<.5){ float ribs=pow(.5+.5*cos(a*16.),6.)*smoothstep(.25,.9,part.y), rim=smoothstep(.86,.97,part.y), spots=smoothstep(.7,.95,sin(a*24.)*sin(part.y*34.))*(1.-part.y);
+          c=mix(warm,cold,smoothstep(.1,.85,part.y))*(.42+f*1.5+ribs*.3)+warm*(rim*.55+spots*.25); k=.1+f*.55+ribs*.1+rim*.28+spots*.12; }
+        else if(part.x<1.5){ // four pale lobes seen through the bell
+          float q=abs(fract(a*.6366)-.5)*2., ring=smoothstep(.2,.04,length(vec2(q*.3,(r-.3)*1.1))); c=mix(warm*.6,vec3(1.,.78,.66),ring*.7); k=.05+ring*.15*smoothstep(.06,.2,r); }
+        else if(part.x<2.5){ c=mix(warm*1.1,cold,part.y)*(.6+f*.7); k=(.36+f*.25)*(1.-part.y*.85); }
+        else { c=mix(cold,vec3(.7,.9,1.),.3); k=.3*(1.-part.y); }
+        gl_FragColor=vec4(c*.8,k*exp(-far*.024)); }`,
   })
   const jn = Math.round(44 * density)
   const jellies = [...Array(jn)].map((_, i) => { const z = i % 3 ? rnd(-425, -290) : rnd(-280, -235), q = rnd(-1, 1) * (i % 3 ? 46 : 26), x = z < -385 && Math.abs(q) < 13 ? q + 22 * Math.sign(q) : q; return { x, z, y: floorAt(x, z) + rnd(6, 20), s: rnd(0.6, 2), p: rnd(6.3) } })
-  const jellyMeshes = [new THREE.LatheGeometry(bell, 24), ...strands].map((g) => {
+  const jellyMeshes = [jelly()].map((g) => {
     const m = new THREE.InstancedMesh(g, jellyMat, jn)
     m.frustumCulled = false
     group.add(m)

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { aged } from './surface'
 
 /* ---- deterministic randomness, so the city is the same on every visit ---- */
 let seed = 7
@@ -11,6 +12,9 @@ export const rnd = (a = 1, b?: number) => {
 }
 export const reseed = (n: number) => { seed = n }
 export const pick = <T,>(a: T[]): T => a[Math.floor(rnd(a.length))]
+
+/** `?old` shows the city as it was before real models and photographed surfaces, for comparison */
+export const OLD = typeof location !== 'undefined' && new URLSearchParams(location.search).has('old')
 
 /* ---- shared shader inputs ---- */
 export const uTime = { value: 0 }
@@ -62,6 +66,7 @@ function underwater<T extends THREE.Material>(m: T, sway = false): T {
         if(sunk>.01){ vec3 wn=inverseTransformDirection(normal,viewMatrix);
           float ca=min(cau(mod((wP.xz+wP.y*.35)*.75,6.2831)-250.),1.5);
           outgoingLight+=diffuseColor.rgb*vec3(.55,.85,1.)*ca*smoothstep(-.1,.8,wn.y+.25)*.5*sunk; }
+        if(!(dot(outgoingLight,outgoingLight)<1e9)) outgoingLight=vec3(0.);
         #include <opaque_fragment>`)
   }
   m.customProgramCacheKey = () => `underwater${sway}`
@@ -71,6 +76,9 @@ function underwater<T extends THREE.Material>(m: T, sway = false): T {
 export type Mat = 'stone' | 'plain' | 'metal' | 'paint' | 'glass' | 'lit' | 'glow' | 'weed' | 'wood'
 type Mats = Record<Mat, THREE.Material>
 let mats: Mats | null = null
+/** what wet surfaces reflect down here; set before the first call */
+let sea: THREE.Texture | null = null
+export const reflect = (t: THREE.Texture) => { sea = t }
 export function materials(): Mats {
   if (mats) return mats
   const weathered = canvasTexture(1024, 1024, (g, w, h) => {
@@ -130,12 +138,13 @@ export function materials(): Mats {
   })
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping
   seed = keep
+  const worn: typeof aged = OLD ? (m) => m : (m, kind) => { m.envMap = sea; m.envMapIntensity = kind === 'metal' ? 1.5 : 0.35; return aged(m, kind) }
   mats = {
-    stone: underwater(new THREE.MeshStandardMaterial({ vertexColors: true, map: weathered, roughness: 0.9 })),
+    stone: worn(underwater(new THREE.MeshStandardMaterial({ vertexColors: true, map: weathered, roughness: 0.9 })), 'stone'),
     wood: underwater(new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, bumpMap: grain, bumpScale: 3, roughness: 0.92 })),
     plain: underwater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 })),
-    metal: underwater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55 })),
-    paint: underwater(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.25 })),
+    metal: worn(underwater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55 })), 'metal'),
+    paint: worn(underwater(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.38, clearcoat: OLD ? 0.6 : 0.25, clearcoatRoughness: 0.25 })), 'paint'),
     glass: underwater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.3 })),
     lit: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: '#ffb45e', emissiveIntensity: 1.5 }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
@@ -152,6 +161,9 @@ const memo = (k: string, f: () => THREE.BufferGeometry) => {
   return g
 }
 
+/** a place the scenery wants something natural, or a carved piece that has a real counterpart */
+export interface Spot { kind: 'rock' | 'coral' | 'weed' | 'capital'; x: number; y: number; z: number; s: number; tall?: number; glow?: string }
+
 interface PanelOpts { rx?: number; ry?: number; rz?: number; glow?: number }
 
 /** Static-geometry batcher: everything of one material becomes one draw call. */
@@ -159,6 +171,8 @@ export class Kit {
   private parts: Partial<Record<Mat, THREE.BufferGeometry[]>> = {}
   private m = new THREE.Matrix4()
   readonly group = new THREE.Group()
+  /** when set, rocks and plants are not built here but noted down for the real ones */
+  wild?: Spot[]
 
   at(x: number, y: number, z: number, ry: number, fn: (k: this) => void) {
     const old = this.m.clone()
@@ -175,7 +189,9 @@ export class Kit {
     this.m.copy(old)
   }
   geo(g: THREE.BufferGeometry, col: string, mat: Mat = 'plain', x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
-    const q = g.index ? g.toNonIndexed() : g.clone()
+    // triangles keep sharing their corners: far less work for the graphics card, twice over with shadows
+    const q = g.clone()
+    if (!q.index) q.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: q.attributes.position.count }, (_, i) => i), 1))
     const m = new THREE.Matrix4().compose(
       new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz),
     )

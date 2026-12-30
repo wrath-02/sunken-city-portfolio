@@ -7,17 +7,19 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { N8AOPass } from 'n8ao'
 import type { ZoneId } from './layout'
-import { DISPLAY, TEXT, uTime } from './kit'
+import { OLD, reflect, DISPLAY, TEXT, uTime } from './kit'
 import { BEACON, DISCOVERIES, EDGE, ROUTE, WRECK, ZONES, baseFloor, byId, ceilingAt, depthOf, floorAt, type Discovery, type Vec3 } from './layout'
 import { touchInput } from './input'
 import { buildAliens } from './aliens'
 import { buildLife } from './life'
 import { MEGA, buildMega } from './mega'
-import { buildSub } from './parts'
+import { buildSub } from './sub'
 import { bite, blackout, crash, dash, distress, driveSound, foundSound, growl, hold, passBy, rising, scanSound, scream, sonar, staticSound } from './sound'
 import { discover, nextVessel, useGame } from './store'
 import { LINES, hush, say, vesselName, zoneLine } from './radio'
-import { OLD, loadReal, weather, type Real } from './real'
+import { loadReal, reflections, weather, type Real } from './real'
+import { goEasy } from './surface'
+import { carcass } from './relics'
 import { loadDeep, type Deep } from './deep'
 import { buildWorld } from './world'
 
@@ -69,18 +71,22 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
 
   const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' })
   // past about four million pixels a frame nobody sees the difference, but the machine does
-  let ratio = Math.min(devicePixelRatio, lite ? 1.4 : 2, Math.max(1, Math.sqrt(3.9e6 / (innerWidth * innerHeight))))
+  let ratio = Math.min(devicePixelRatio, lite ? 1.4 : 2, Math.max(1, Math.sqrt(3.5e6 / (innerWidth * innerHeight))))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.autoUpdate = false
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.05
 
+  const env = reflections(renderer)
+  reflect(env)
+  goEasy(lite)
   const built = await buildWorld((progress) => game().set({ progress }), alive, lite)
   if (!built) { renderer.dispose(); return null }
   const world = built
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(54, 1, 0.1, 1100)
   const life = buildLife(lite ? 0.5 : 1)
-  const { sub, prop, lamps, beam, rename } = buildSub(vesselName(game().vessel))
+  const { sub, prop, lamps, beam, rename } = buildSub(vesselName(game().vessel), lite)
   // starts visible but far below, so its shaders compile behind the title screen
   const mega = buildMega(), aliens = buildAliens()
   mega.group.position.y = -900
@@ -762,6 +768,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   }
 
   let real: Real | null = null, deep: Deep | null = null
+  let garden: ((cam: THREE.Camera) => void) | null = null
   let last = performance.now(), raf = 0, slow = 0, n = 0, avg = 16, settled = 0
   function loop(now: number) {
     raf = requestAnimationFrame(loop)
@@ -808,6 +815,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     const dark = mood(dt)
     mega.pose(t, eyes, reach)
     life.update(t, dt, cam.position, pos, heading, vel.f)
+    garden?.(cam)
     real?.update(t, dt, cam.position, pos)
     deep?.update(cam.position)
     aliens.update(t, dt, cam.position, pos, hunt >= 0 || strike >= 0)
@@ -825,6 +833,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     if (++n % 6 === 0 && st.phase === 'play' && !busy()) sense()
     instruments()
     driveSound(vel.f, dark)
+    // shadows down here are soft and slow: every other frame is plenty
+    renderer.shadowMap.needsUpdate = n % 2 === 0
     composer.render()
 
     // step quality down if this machine cannot keep up
@@ -854,14 +864,17 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   raf = requestAnimationFrame(loop)
 
   // the real models follow in the background; without them the old wreck stands in
-  let gone = false
-  if (!OLD) loadReal(renderer, scene, cam, world.spots, lite, () => !gone && alive(), life.stock).then((r) => {
+  let gone = false, planted = false
+  if (!OLD) loadReal(renderer, scene, cam, world.spots, world.wild, world.solids, lite, () => !gone && alive(), env, life.stock, (tend) => { planted = true; garden = tend }).then((r) => {
     real = r
     if (r) weather(sub, r.env)
     settled = performance.now(); avg = 18
-    // then what waits past the last line; its own stand-ins stay if this part fails
+    // then what lives past the last line, and died there
+    if (r) Promise.all((['crab', 'isopod', 'ray', 'eel'] as const).map(r.parts)).then(([crab, isopod, ray, eel]) => { if (!gone) aliens.hatch({ crab, isopod, ray, eel }, env) }).catch((e) => console.warn('nothing hatched', e))
+    if (r) carcass(r.parts, env, world.solids).then((m) => { if (gone) return; scene.add(m); world.ribs.visible = false }).catch((e) => console.warn('the whale did not load', e))
+    // and what waits there; its own stand-ins stay if this part fails
     if (r) loadDeep(renderer, scene, cam, lite, () => !gone && alive(), r, mega, world.group, world.first, world.solids, life.hatch).then((d) => { deep = d; settled = performance.now(); avg = 18 }).catch((e) => console.warn('the deep did not load', e))
-  }).catch((e) => { console.warn('models did not load', e); if (!gone) world.spare() })
+  }).catch((e) => { console.warn('models did not load', e); if (gone) return; if (!planted) world.spare(false); world.spare(true) })
 
   const engine: Engine = {
     start() {

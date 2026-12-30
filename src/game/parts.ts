@@ -61,6 +61,7 @@ export function column(k: Kit, x: number, y: number, z: number, h: number, r = 0
   k.torus(r * 1.08, r * 0.2, c, x, y + 0.5, z, 'stone', Math.PI / 2, 0, 0, 32)
   k.geo(shaft(r, h, broken), c, 'stone', x, y + 0.5 + h / 2, z, 0, rnd(6))
   if (broken) return
+  k.wild?.push({ kind: 'capital', x, y: y + 0.65 + h + r * 0.7, z, s: r })
   k.cyl(r * 1.35, r * 0.86, r * 0.8, c, x, y + 0.5 + h + r * 0.3, z, 'stone', 0, 0, 0, 32)
   for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) k.torus(r * 0.3, r * 0.13, c, x + dx * r * 0.95, y + 0.5 + h + r * 0.45, z + dz * r * 0.95, 'stone', 0, (Math.PI / 4) * dx * dz, 0, 16)
   k.box(r * 2.8, 0.3, r * 2.8, MARBLE[1], x, y + 0.65 + h + r * 0.7, z, 'stone', 0.05)
@@ -104,6 +105,11 @@ function rooted(g: THREE.BufferGeometry, base: number) {
   return g
 }
 export function weed(k: Kit, x: number, y: number, z: number, h: number, col = ['#6f8a35', '#8a9a3c', '#4f7038']) {
+  if (k.wild) { // noted for the real ones; the randomness moves on exactly as if it had been built
+    k.wild.push({ kind: 'weed', x, y, z, s: h })
+    for (let j = 0; j < 5; j++) { rnd(); rnd(); const n = Math.round(6 + h * rnd(0.6, 1) * 1.5); for (let i = 1; i < n; i++) for (let q = 0; q < 5; q++) rnd() }
+    return
+  }
   for (let j = 0; j < 5; j++) {
     const a = rnd(6.3), d = rnd(0.4), H = h * rnd(0.6, 1)
     const pts = [...Array(6)].map((_, i) => new THREE.Vector3(Math.cos(a) * d + (Math.sin(i * 1.1 + a) * 0.16 * i) / 2, (H * i) / 5, Math.sin(a) * d + Math.cos(i + a) * 0.1 * i))
@@ -117,7 +123,10 @@ export function weed(k: Kit, x: number, y: number, z: number, h: number, col = [
     }
   }
 }
+/** takes calls and builds nothing */
+const nobody = Object.fromEntries(['geo', 'tube', 'cyl', 'ball'].map((n) => [n, () => nobody])) as unknown as Kit
 export function coral(k: Kit, x: number, y: number, z: number, s: number, glow?: string) {
+  if (k.wild) { k.wild.push({ kind: 'coral', x, y, z, s, glow }); k = nobody }
   const c = glow ? '#27424a' : pick(CORAL), t = rnd()
   if (t < 0.45) {
     const branch = (p: number[], d: number[], l: number, r: number, n: number) => {
@@ -147,6 +156,7 @@ const pebble = (() => {
   return m.setAttribute('uv', new THREE.BufferAttribute(uv, 2)) as THREE.BufferGeometry
 })()
 export function rock(k: Kit, x: number, y: number, z: number, s: number, tall = 0.7) {
+  if (k.wild) { k.wild.push({ kind: 'rock', x, y, z, s, tall }); for (let i = 0; i < 3; i++) rnd(); return }
   const g = pebble.clone(), p = g.attributes.position, o = rnd(9)
   for (let i = 0; i < p.count; i++) {
     const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i)

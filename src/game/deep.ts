@@ -6,7 +6,8 @@ import { DISPLAY, Kit, canvasTexture, uTime } from './kit'
 import { BRONZE, subBody } from './parts'
 import { WRECK, floorAt } from './layout'
 import { MEGA, type buildMega } from './mega'
-import { NOISE, blotch, sink, type Part } from './real'
+import { sink, type Part } from './real'
+import { LAID, NOISE, TILT, blotch, surfaces } from './surface'
 import type { Solid } from './world'
 
 /** The three things past the last line, made from real ones: a shark sculpted into a
@@ -15,20 +16,6 @@ import type { Solid } from './world'
 
 type P3 = [number, number, number]
 const v3 = (p: P3) => new THREE.Vector3(...p)
-
-/** Two photographed surfaces, packed: slope in red and green, lightness in blue.
- *  Laid on from three sides, so nothing stretches however big the thing is. */
-const LAID = `
-  vec4 laid(sampler2D m, vec3 p, vec3 w){
-    vec3 a=texture2D(m,p.zy).rgb, b=texture2D(m,p.xz).rgb, c=texture2D(m,p.xy).rgb;
-    vec2 A=a.rg*2.-1., B=b.rg*2.-1., C=c.rg*2.-1.;
-    return vec4(-(w.x*vec3(0.,A.y,A.x)+w.y*vec3(B.x,0.,B.y)+w.z*vec3(C.x,C.y,0.)), w.x*a.b+w.y*b.b+w.z*c.b); }
-  vec3 sides(vec3 n){ vec3 w=pow(abs(n),vec3(4.)); return w/(w.x+w.y+w.z); }`
-/** tilt the normal by a slope given in the model's own space */
-const TILT = `
-  vec3 tilt(vec3 n, vec3 slope, vec3 at, vec3 view, float face){
-    vec3 px=dFdx(view), py=dFdy(view), r1=cross(py,n), r2=cross(n,px); float det=dot(px,r1)*face;
-    return normalize(abs(det)*n-sign(det)*(dot(slope,dFdx(at))*r1+dot(slope,dFdy(at))*r2)); }`
 
 /* ----------------------------------------------------------- megalodon --- */
 /** old wounds: middle, direction along them, how long, how many side by side, how far apart */

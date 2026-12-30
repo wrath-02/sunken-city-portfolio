@@ -2,45 +2,17 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { uTime, underwaterMaterial } from './kit'
+import { uTime, underwaterMaterial, type Spot } from './kit'
+import { NOISE, blotch, loadSurfaces } from './surface'
+import { Thicket, gardener, sow } from './reef'
+import { gatekeeper, relics, type Get } from './relics'
 import { DISCOVERIES, floorAt } from './layout'
 import type { Solid } from './world'
 
 /** Scanned and sculpted models by real artists and museums (see public/models/CREDITS.md),
- *  loaded in the background once the city itself is up. `?old` shows the wreck as it
- *  was before them, for comparison. */
-export const OLD = typeof location !== 'undefined' && new URLSearchParams(location.search).has('old')
-
-/** a place the scenery wants something natural */
-export interface Spot { kind: 'rock' | 'coral' | 'weed'; x: number; y: number; z: number; s: number }
+ *  loaded in the background once the city itself is up. */
 
 /* ------------------------------------------------------------ materials --- */
-export const NOISE = `
-  float h3(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
-  float vn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-    return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
-      mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`
-
-/** Three sizes of blotch in one picture, so stains cost one look-up per pixel. */
-const uBlotch = { value: null as THREE.Texture | null }
-export function blotch() {
-  if (uBlotch.value) return uBlotch
-  const N = 256, d = new Uint8Array(N * N * 4), s = (x: number, y: number, n: number, o: number) => {
-    const h = (i: number, j: number) => { const v = Math.sin((i % n) * 127.1 + (j % n) * 311.7 + o * 74.7) * 43758.5453; return v - Math.floor(v) }
-    const X = (x / N) * n, Y = (y / N) * n, i = Math.floor(X), j = Math.floor(Y), e = (f: number) => f * f * (3 - 2 * f), u = e(X - i), v = e(Y - j)
-    return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v
-  }
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) [16, 64, 128].forEach((n, c) => { d[(y * N + x) * 4 + c] = s(x, y, n, c) * 255 })
-  const t = new THREE.DataTexture(d, N, N)
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.magFilter = THREE.LinearFilter
-  t.minFilter = THREE.LinearMipmapLinearFilter
-  t.generateMipmaps = true
-  t.needsUpdate = true
-  uBlotch.value = t
-  return uBlotch
-}
-
 interface Wear {
   /** sand that has settled on top, 0..1 */
   silt?: number
@@ -48,6 +20,8 @@ interface Wear {
   algae?: number
   /** colours are stored per point, packed as square roots */
   scan?: boolean
+  /** faint living lights towards the tips, in the tint given to each one */
+  glow?: boolean
   /** a fish body: swims by bending; the number is how fast */
   swim?: number
   /** a turtle: rows with its flippers */
@@ -92,7 +66,10 @@ export function sink(src: THREE.Material, w: Wear, env: THREE.Texture) {
           if(length(vec2((oP.x+4.6)/3.1+(j-.5)*.55,(oP.y-1.1)/1.5))<1.&&oP.z>1.&&oP.y<3.2) discard;
           if(oP.y>17.5+j*1.2+(texture2D(uN,oP.xz*.05).g-.5)&&oP.x>-6.) discard;` : 'if(oP.y>13.+j) discard;'} }` : ''}`)
       .replace('#include <color_fragment>', w.kelp ? `#include <color_fragment>
-        diffuseColor.rgb*=mix(.35,1.25,oP.y)*(.82+.3*texture2D(uN,oP.xy*.6).g);` : w.scan ? 'diffuseColor.rgb*=vColor*vColor;' : '#include <color_fragment>')
+        diffuseColor.rgb*=mix(.35,1.25,oP.y)*(.82+.3*texture2D(uN,oP.xy*.6).g);` : w.glow ? 'vec3 vGlow=vColor; diffuseColor.rgb*=mix(vec3(.5),vColor,.35)*.6;' : w.scan ? '#ifdef USE_COLOR\ndiffuseColor.rgb*=vColor*vColor;\n#endif' : '#include <color_fragment>')
+      .replace('#include <opaque_fragment>', w.glow ? `{ vec2 q=oP.xz*7.+oP.y*vec2(5.,6.); float dots=smoothstep(.66,.8,texture2D(uN,q*.13).b*.6+texture2D(uN,q*.31).b*.4), up=smoothstep(.25,.95,oP.y);
+          outgoingLight+=vGlow*(dots*.85+.05)*up*(.7+.3*sin(uT*.9+wP.x*.7+wP.z*.5)); }
+          #include <opaque_fragment>` : '#include <opaque_fragment>')
       .replace('#include <opaque_fragment>', w.swim ? 'outgoingLight=min(outgoingLight,diffuseColor.rgb*1.5+.04);\n#include <opaque_fragment>' : '#include <opaque_fragment>')
       .replace('#include <normal_fragment_maps>', !w.silt && !w.algae ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
         { vec3 up=inverseTransformDirection(normal,viewMatrix), q=texture2D(uN,wP.xz*.056+wP.y*vec2(.041,.05)).rgb; float a=q.r, b=q.g, c=q.b;
@@ -151,16 +128,16 @@ export function shipSolids(solids: Solid[]) {
   for (const [m, x, h] of [[HALF.aft, -10, 16], [HALF.aft, -2.2, 17], [HALF.fore, 8.6, 13]] as const) for (let y = 7; y < h; y += 3) { const p = new THREE.Vector3(x, y, 0).applyMatrix4(m); solids.push({ x: p.x, z: p.z, hx: 0.6, hz: 0.6, top: p.y + 2.2, low: p.y - 2.2 }) }
 }
 
-/** a kelp plant, one unit tall: long ribbons with ruffled edges, all from one root */
-function blades() {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], SEG = 14
-  for (let b = 0; b < 9; b++) {
-    const a = b * 2.4, tall = 0.55 + 0.45 * Math.abs(Math.sin(b * 1.9 + 1)), lean = 0.08 + 0.16 * Math.abs(Math.sin(b * 3.1)), wide = 0.055 + 0.03 * Math.sin(b * 5), first = pos.length / 3
-    const cx = Math.cos(a), cz = Math.sin(a)
+/** a clump of kelp, one unit tall: long ribbons with ruffled edges, from roots a little apart */
+function blades(many = 13, SEG = 12) {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = []
+  for (let b = 0; b < many; b++) {
+    const a = b * 2.4, tall = 0.42 + 0.58 * Math.abs(Math.sin(b * 1.9 + 1)), lean = 0.1 + 0.3 * Math.abs(Math.sin(b * 3.1)), wide = 0.034 + 0.016 * Math.sin(b * 5), first = pos.length / 3
+    const cx = Math.cos(a), cz = Math.sin(a), root = 0.03 + 0.2 * Math.sqrt(b / many)
     for (let i = 0; i <= SEG; i++) {
-      const t = i / SEG, w = wide * Math.sin(Math.min(1, t * 3.2 + 0.12) * 1.57) * Math.pow(1 - t, 0.45) + 0.004, out = 0.03 + lean * t * t, twist = a + Math.sin(t * 5 + b) * 0.7
+      const t = i / SEG, w = wide * Math.sin(Math.min(1, t * 3.2 + 0.12) * 1.57) * Math.pow(1 - t, 0.45) + 0.003, out = root + lean * t * t, twist = a + Math.sin(t * 5 + b) * 0.9
       for (const s of [-1, 0, 1]) {
-        const ruffle = s ? Math.sin(t * 34 + b * 2 + s) * 0.022 * (1 - t) * Math.min(1, t * 4) : 0, tx = -Math.sin(twist), tz = Math.cos(twist)
+        const ruffle = s ? Math.sin(t * 34 + b * 2 + s) * 0.016 * (1 - t) * Math.min(1, t * 4) : 0, tx = -Math.sin(twist), tz = Math.cos(twist)
         pos.push(cx * (out + ruffle) + tx * w * s, t * tall, cz * (out + ruffle) + tz * w * s)
         const n = new THREE.Vector3(Math.cos(twist) + tx * s * 0.5 + ruffle * 14, 0.35, Math.sin(twist) + tz * s * 0.5).normalize()
         nor.push(n.x, n.y, n.z); uv.push(s * 0.5 + 0.5, t)
@@ -180,7 +157,7 @@ function blades() {
 export function weather(sub: THREE.Object3D, env: THREE.Texture) {
   sub.traverse((o) => {
     const mesh = o as THREE.Mesh, old = mesh.material as THREE.MeshPhysicalMaterial
-    if (!mesh.isMesh || !old.isMeshStandardMaterial || old.emissiveIntensity > 1) return
+    if (!mesh.isMesh || !old.isMeshStandardMaterial || old.emissiveIntensity > 1 || mesh.name === 'glass') return
     const m = old.clone() as THREE.MeshPhysicalMaterial
     m.envMap = env
     m.envMapIntensity = old.isMeshPhysicalMaterial ? 0.28 : 0.5
@@ -215,15 +192,14 @@ const CORALS: [string, number, number][] = [ // model, how big next to the other
 /** living colours for museum corals, which have bleached to bone */
 const LIVING = ['#d8955a', '#a883c4', '#dd8791', '#b0b568', '#e2a062', '#cdbf9a', '#8fa9cf', '#c77f6a']
 
-export interface Real { group: THREE.Group; fish: Fish; env: THREE.Texture; lib: Record<string, Part[]>; update(t: number, dt: number, cam: THREE.Vector3, sub: THREE.Vector3): void }
+export interface Real { parts: Get; group: THREE.Group; fish: Fish; env: THREE.Texture; lib: Record<string, Part[]>; update(t: number, dt: number, cam: THREE.Vector3, sub: THREE.Vector3): void }
 export type Fish = Record<'tang' | 'angel' | 'snapper' | 'clown' | 'sardine' | 'tuna', { geo: THREE.BufferGeometry; mat: THREE.Material }>
 
-export async function loadReal(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, spots: Spot[], lite: boolean, alive: () => boolean, onFish: (f: Fish) => void): Promise<Real | null> {
+export async function loadReal(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, spots: Spot[], wild: Spot[], solids: Solid[], lite: boolean, alive: () => boolean, env: THREE.Texture, onFish: (f: Fish) => void, onReef: (tend: (cam: THREE.Camera) => void) => void): Promise<Real | null> {
   const loader = new GLTFLoader().setPath(lite ? '/models/lite/' : '/models/').setMeshoptDecoder(MeshoptDecoder)
   let seed = 4711
   const rnd = (a: number, b: number) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (b - a) }
   const pick = <T,>(l: T[]) => l[Math.floor(rnd(0, l.length))]
-  const env = reflections(renderer)
   const breathe = () => new Promise((r) => setTimeout(r, 12))
 
   /** models arrive packed into small integers; unpack them where they stand */
@@ -274,12 +250,64 @@ export async function loadReal(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   if (!alive()) return null
   onFish(fish)
 
-  const need = ['ship', 'chest', 'cannon', 'barrel', 'crate', 'lantern', 'conch', 'clam', 'star', 'slate', 'stone', 'cliffA', 'log', 'reef', 'reefB', 'sprig', 'sponge', 'turtle', ...CORALS.map((c) => c[0])]
+  /* then what grows and lies about all over the city, starting at the gate */
   const lib: Record<string, Part[]> = {}
-  const queue = [...need]
+  const fetchAll = (names: string[]) => { const queue = [...names]; return Promise.all([0, 1, 2, 3].map(async () => { for (let n = queue.shift(); n; n = queue.shift()) { lib[n] = await parts(n); await breathe() } })) }
+  await Promise.all([loadSurfaces(renderer, lite), fetchAll(['stone', 'far', 'slate', ...CORALS.map((c) => c[0]), 'cliffA', 'capital'])])
+  if (!alive()) return null
+  const reef = new THREE.Group(), thickets: Thicket[] = []
+  const thicket = (name: string, wear: Wear, shadow = false, reach = 100, detail?: number) => {
+    const look = lib[name].map((p) => ({ geo: p.geo, mat: sink(p.mat, wear, env) }))
+    const t = new Thicket(look, lib.far.filter((p) => new RegExp(`^${name}(_\\d+)?$`).test(p.name)).map((p, i) => ({ geo: p.geo, mat: look[Math.min(i, look.length - 1)].mat })), shadow, reach, lite ? 13 : detail)
+    thickets.push(t); reef.add(t.group)
+    return t
+  }
+  const stony = Object.fromEntries((['stone', 'slate', 'cliffA'] as const).map((n) => [n, thicket(n, { silt: 0.65, algae: 0.85 }, true, 130, 30)])) as Record<'stone' | 'slate' | 'cliffA', Thicket>
+  const corals = CORALS.map(([n]) => thicket(n, { silt: 0.12, algae: 0.12 }))
+  const LIT = ['elk', 'horn', 'lace', 'bush', 'finger'], lit = LIT.map((n) => thicket(n, { glow: true, algae: 0.3 }, false, 70))
+  const capitals = thicket('capital', { silt: 0.5, algae: 0.8 }, true, 90)
+  const kelpMat = sink(new THREE.MeshStandardMaterial({ roughness: 0.55 }), { kelp: true }, env)
+  const kelps = new Thicket([{ geo: blades(), mat: kelpMat }], [{ geo: blades(9, 6), mat: kelpMat }], false, 85)
+  thickets.push(kelps); reef.add(kelps.group)
+  const GREY = ['#9aa39f', '#8b9691', '#a7a898'], KELP = ['#a3ad4c', '#b3a552', '#7f9c4e', '#bd9d50']
+
+  const sprout = (p: Set3, s: number, n: THREE.Vector3, rnd: (a: number, b: number) => number) => {
+    const pick = <T,>(l: T[]) => l[Math.floor(rnd(0, l.length))]
+    const i = Math.floor(rnd(0, CORALS.length)), [name, k, up] = CORALS[i]
+    // corals reach for the light even when they grow out of a wall
+    const dir = n.clone().lerp(new THREE.Vector3(0, 1, 0), 0.45 * up).normalize()
+    Q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir).multiply(new THREE.Quaternion().setFromEuler(E.set(rnd(-0.12, 0.12), rnd(0, 6.3), rnd(-0.12, 0.12))))
+    corals[i].add(new THREE.Matrix4().compose(new THREE.Vector3(...p).addScaledVector(dir, -0.07 * s * k), Q, new THREE.Vector3().setScalar(s * k)),
+      name === 'cauli' || name === 'lace' ? C.set('#ffffff').multiplyScalar(rnd(0.8, 1.05)).clone() : C.set(pick(LIVING)).multiplyScalar(rnd(1, 1.35)).clone())
+  }
+  {
+    let own = 60217
+    const chance = (a: number, b: number) => { own = (own * 16807) % 2147483647; return a + (own / 2147483647) * (b - a) }, one = <T,>(l: T[]) => l[Math.floor(chance(0, l.length))]
+    const UP = new THREE.Vector3(0, 1, 0)
+    sow(wild, {
+      stone: (n, m) => stony[n].add(m, C.set(one(GREY)).clone()),
+      weed: (m, deep) => kelps.add(m, C.set(one(KELP)).multiplyScalar(deep ? 0.6 : 1).clone()),
+      capital: (m) => capitals.add(m, new THREE.Color(1.75, 1.72, 1.6)),
+      coral: (p, s, glow) => {
+        if (!glow) return sprout(p, s, UP, chance)
+        const i = Math.floor(chance(0, LIT.length)), k = CORALS.find((c) => c[0] === LIT[i])![1]
+        lit[i].add(at([p[0], p[1] - 0.06 * s, p[2]], chance(0, 6.3), s * k * 0.8, chance(-0.15, 0.15), chance(-0.15, 0.15)), C.set(glow).multiplyScalar(0.8).clone())
+      },
+    }, chance)
+  }
+  for (const t of thickets) t.seal()
+  const tend = gardener(thickets)
+  tend(cam, true)
+  const god = await gatekeeper(parts, env)
+  reef.add(god)
+  await renderer.compileAsync(reef, cam, scene)
+  if (!alive()) return null
+  scene.add(reef)
+  onReef(tend)
+
   const [shark] = await Promise.all([
     loader.loadAsync('sharkA.glb'),
-    ...[0, 1, 2, 3].map(async () => { for (let n = queue.shift(); n; n = queue.shift()) { lib[n] = await parts(n); await breathe() } }),
+    fetchAll(['ship', 'chest', 'cannon', 'barrel', 'crate', 'lantern', 'conch', 'clam', 'star', 'log', 'reef', 'reefB', 'sprig', 'sponge', 'turtle']),
   ])
   if (!alive()) return null
 
@@ -294,15 +322,7 @@ export async function loadReal(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   }
   await breathe()
 
-  const corals: { where: THREE.Matrix4[]; tint: THREE.Color[] }[] = CORALS.map(() => ({ where: [], tint: [] }))
-  const grow = (p: Set3, s: number, n = new THREE.Vector3(0, 1, 0)) => {
-    const i = Math.floor(rnd(0, CORALS.length)), [name, k, up] = CORALS[i]
-    // corals reach for the light even when they grow out of a wall
-    const dir = n.clone().lerp(new THREE.Vector3(0, 1, 0), 0.45 * up).normalize()
-    Q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir).multiply(new THREE.Quaternion().setFromEuler(E.set(rnd(-0.12, 0.12), rnd(0, 6.3), rnd(-0.12, 0.12))))
-    corals[i].where.push(new THREE.Matrix4().compose(new THREE.Vector3(...p).addScaledVector(dir, -0.07 * s * k), Q, new THREE.Vector3().setScalar(s * k)))
-    corals[i].tint.push(name === 'cauli' || name === 'lace' ? C.set('#ffffff').multiplyScalar(rnd(0.8, 1.05)).clone() : C.set(pick(LIVING)).multiplyScalar(rnd(1, 1.35)).clone())
-  }
+  const grow = (p: Set3, s: number, n = new THREE.Vector3(0, 1, 0)) => sprout(p, s, n, rnd)
 
   /* what has taken hold of her: found by looking at the hull from outside and above */
   const ray = new THREE.Raycaster(), stars: THREE.Matrix4[] = []
@@ -374,14 +394,15 @@ export async function loadReal(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   for (const d of chests) if (d.at[1] > -13) for (const [dx, dz, s] of [[0, -1, 6], [-2, 0.3, 4], [2.1, -0.5, 4.6]]) stones.stone.push(at([d.at[0] + dx, d.at[1] - 1.5 - s * 0.72, d.at[2] - 1.3 + dz], rnd(0, 6), s))
   for (let i = 0; i < 16; i++) { const x = rnd(-22, 27), z = rnd(-103, -95.5); if (Math.abs(x + 1) > 4.5 && !chests.some((d) => Math.abs(d.at[0] - x) < 4)) stones[i % 2 ? 'slate' : 'stone'].push(at(bed(x, z, -0.25), rnd(0, 6), rnd(0.7, 1.9), rnd(-0.2, 0.2))) }
   const grey = (n: number) => Array.from({ length: n }, () => C.set(pick(['#9aa39f', '#8b9691', '#a7a898'])).clone())
-  for (const [n, where] of Object.entries(stones)) place(lib[n], { silt: 0.65, algae: 0.85 }, where, grey(where.length))
+  for (const [n, where] of Object.entries(stones)) { const tint = grey(where.length); where.forEach((m, i) => stony[n as 'stone'].add(m, tint[i])) }
   for (let i = 0; i < (lite ? 30 : 74); i++) { const x = rnd(-24, 27), z = rnd(-120, -96.5); if (Math.abs(x + 1) > 5 || z < -112) if (!chests.some((d) => Math.hypot(d.at[0] - x, d.at[2] - z - 1) < 4.4)) grow(bed(x, z), rnd(0.5, 1.35)) }
   for (let i = 0; i < (lite ? 40 : 120); i++) { // short grass between the stones
     const c = rnd(0, 6.3), x = Math.sin(i * 2.4) * rnd(6, 25), z = -108 + Math.cos(i * 1.7) * 12
     if (!chests.some((d) => Math.hypot(d.at[0] - x, d.at[2] - z) < 4.6)) kelp.push(at(bed(x, z, -0.05), c, [1.5, rnd(0.6, 1.3), 1.5]))
   }
-  place([{ geo: blades(), mat: new THREE.MeshStandardMaterial({ roughness: 0.55 }), name: 'kelp' }], { kelp: true }, kelp, kelp.map(() => C.set(pick(['#a3ad4c', '#b3a552', '#7f9c4e', '#bd9d50'])).clone()))
-  CORALS.forEach(([n], i) => place(lib[n], { silt: 0.12, algae: 0.12 }, corals[i].where, corals[i].tint))
+  for (const m of kelp) kelps.add(m, C.set(pick(KELP)).clone())
+  for (const t of thickets) t.seal()
+  tend(cam, true)
   await breathe()
 
   /* ---- things that swim ---- */
@@ -430,11 +451,19 @@ export async function loadReal(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   await renderer.compileAsync(patrol, cam, scene)
   if (!alive()) return null
   scene.add(group, patrol)
+  // last, the carved things, and the gardens further down
+  void relics(parts, env, lite, solids).then(async ({ still, thick }) => {
+    for (const t of thick) { t.seal(); thickets.push(t); still.add(t.group) }
+    await renderer.compileAsync(still, cam, scene)
+    if (!alive()) return
+    scene.add(still)
+    tend(cam, true)
+  }).catch((e) => console.warn('the relics did not load', e))
 
   const next = new THREE.Vector3()
   const orbit = (a: number, i: number, out: THREE.Vector3) => out.set((i ? 1 : -7) + Math.cos(a) * (i ? 13 : 17), (i ? -45 : -38.5) + Math.sin(a * 2 + i) * 1.6, -266 + Math.sin(a) * (i ? 10 : 11))
   return {
-    group, fish, env, lib,
+    group, fish, env, lib, parts,
     update(t, dt, eye, sub) {
       patrol.visible = eye.z < -175 && eye.z > -350
       if (patrol.visible) for (const s of sharks) {

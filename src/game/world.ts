@@ -3,12 +3,12 @@ import { skills } from '../data/skills'
 import { projects } from '../data/projects'
 import { experience } from '../data/experience'
 import { BRONZE, MARBLE, VERDIGRIS, carve, column, coral, fallen, rock, rotunda, weed } from './parts'
-import { DISPLAY, Kit, TEXT, canvasTexture, fit, pick, reseed, rnd, underwaterMaterial } from './kit'
+import { DISPLAY, Kit, OLD, TEXT, canvasTexture, fit, pick, reseed, rnd, underwaterMaterial, type Spot } from './kit'
 import { BEACON, DISCOVERIES, EDGE, HAB, QUARTERS, ROUTE, TABLET_GAP, TEMPLE_DOORS, WRECK, baseFloor, floorAt, valley, type Discovery } from './layout'
 import { abyss, plain } from './abyss'
 import { BERTH, chest, galleon, perch } from './galleon'
 import { gate } from './gate'
-import { OLD, seabedMaterial, shipSolids, type Spot } from './real'
+import { seabedMaterial, shipSolids } from './real'
 
 /** axis-aligned blocker: centre x/z, half extents, top and bottom height */
 export interface Solid { x: number; z: number; hx: number; hz: number; top: number; low?: number }
@@ -21,10 +21,14 @@ export interface World {
   wreckLamp: THREE.PointLight
   /** the simple MATSYA-01, until the real one arrives */
   first: THREE.Object3D
+  /** the plain ribs, until the real whale arrives */
+  ribs: THREE.Object3D
   /** where rocks and corals go around the ship */
   spots: Spot[]
-  /** the shipwreck built from code, for when the real models cannot be loaded */
-  spare: () => void
+  /** and everywhere else */
+  wild: Spot[]
+  /** the shipwreck, or everything that grows elsewhere, built from code: for when the real models cannot be loaded */
+  spare: (ship: boolean) => void
 }
 
 const upper = (s: string) => s.toUpperCase()
@@ -121,7 +125,8 @@ function door(k: Kit, d: Discovery) {
 
 /** a small temple of its own, for a job from before the newest three */
 function shrine(k: Kit, d: Discovery, solids: Solid[]) {
-  const [x, , z] = d.at, y = floorAt(x, z)
+  const [x, , z] = d.at, y = floorAt(x, z), wild = k.wild
+  k.wild = undefined // its columns are placed relative to itself
   k.at(x, y, z, d.face, () => {
     k.box(12, 3.6, 10.4, MARBLE[1], 0, -1.3, -3.6, 'stone', 0.08)
     k.box(11, 0.5, 9.4, MARBLE[0], 0, 0.7, -3.6, 'stone', 0.06)
@@ -135,6 +140,7 @@ function shrine(k: Kit, d: Discovery, solids: Solid[]) {
     k.torus(0.5, 0.08, BRONZE, 0, 12.4, 1.05, 'metal', 0, 0, 0, 28)
     k.ball(0.3, '#ffd38a', 0, 12.4, 1.02, 'lit', 1, 1, 0.4)
   })
+  k.wild = wild
   solids.push({ x: x + Math.sign(x) * 3, z: z - 1.6, hx: 5.6, hz: 5.6, top: y + 14 })
 }
 
@@ -440,9 +446,9 @@ function sand(lite: boolean) {
 /** Builds zone by zone, yielding between them so the title screen stays alive. */
 export async function buildWorld(onProgress: (p: number) => void, alive: () => boolean, lite = false): Promise<World | null> {
   reseed(7)
-  const group = new THREE.Group(), solids: Solid[] = [], spots: Spot[] = []
-  let rings: THREE.Object3D[] = [], first = new THREE.Object3D()
-  const zone = (fn: (k: Kit) => void) => () => { const k = new Kit(); fn(k); group.add(k.build()) }
+  const group = new THREE.Group(), solids: Solid[] = [], spots: Spot[] = [], wilds: Spot[] = []
+  let rings: THREE.Object3D[] = [], first = new THREE.Object3D(), ribs = new THREE.Object3D()
+  const zone = (fn: (k: Kit) => void, built = OLD) => () => { const k = new Kit(); if (!built) k.wild = wilds; fn(k); group.add(k.build()) }
   const beaconLamp = new THREE.MeshBasicMaterial({ color: '#ff5a36' })
   const wreckLamp = new THREE.PointLight('#ffb866', 0, 24, 1.3)
   wreckLamp.position.set(WRECK[0] - 0.9, WRECK[1] + 2.2, WRECK[2] + 1.6)
@@ -462,7 +468,7 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
     zone((k) => beacon(k, solids)),
     zone((k) => wild(k, -235, -300, 0.7)),
     zone((k) => wild(k, -300, EDGE + 6, 1, 1.7)),
-    zone((k) => abyss(k, solids, beaconLamp)),
+    zone((k) => { ribs = abyss(k, solids, beaconLamp) }),
     zone((k) => { first = plain(k, solids) }),
   ]
   for (let i = 0; i < steps.length; i++) {
@@ -478,5 +484,10 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
   const glow = new THREE.PointLight('#ffb37a', 120, 52, 1.35)
   glow.position.set(BEACON[0] - 3, BEACON[1] + 15, BEACON[2] + 12)
   group.add(glow)
-  return { group, solids, rings, beaconLamp, wreckLamp, spots, first, spare: () => zone((k) => { wreck(k, [], false); for (const s of spots) (s.kind === 'rock' ? rock : s.kind === 'weed' ? weed : coral)(k, s.x, s.y, s.z, s.s) })() }
+  return { group, solids, rings, beaconLamp, wreckLamp, spots, wild: wilds, first, ribs,
+    spare: (ship) => zone((k) => {
+      if (ship) wreck(k, [], false)
+      for (const s of ship ? spots : wilds) if (s.kind === 'rock') rock(k, s.x, s.y, s.z, s.s, s.tall); else if (s.kind === 'weed') weed(k, s.x, s.y, s.z, s.s); else if (s.kind === 'coral') coral(k, s.x, s.y, s.z, s.s, s.glow)
+    }, true)(),
+  }
 }
