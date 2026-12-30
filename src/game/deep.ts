@@ -7,6 +7,7 @@ import { BRONZE, subBody } from './parts'
 import { WRECK, floorAt } from './layout'
 import { MEGA, type buildMega } from './mega'
 import { sink, type Part } from './real'
+import { picture, type Warm } from './warm'
 import { LAID, NOISE, TILT, blotch, surfaces } from './surface'
 import type { Solid } from './world'
 
@@ -26,6 +27,48 @@ const SCARS: [P3, P3, number, number, number][] = [
 ]
 const f1 = (n: number) => n.toFixed(3), V3 = (p: P3) => `vec3(${p.map(f1).join()})`
 
+/** Her face. A shark's mouth is a flat line and its eyes sit out on the sides; hers curls up
+ *  at the corners, and the eyes look straight ahead from deep under a brow. */
+const SMILE = 3.5, EYE = { x: 3.1, y: 2.75, z: 10.9, r: 0.46 }
+const ease = THREE.MathUtils.smoothstep
+/** how far the mouth line is lifted at this distance from the middle */
+const grin = (x: number) => SMILE * Math.pow(ease(x, 0.4, 6.4), 1.3) - 0.7
+function face(p: THREE.Vector3) {
+  const side = Math.sign(p.x) || 1, x = Math.abs(p.x), front = ease(p.z, 2, 6.5)
+  if (!front) return p
+  const bell = (d: number, w: number) => Math.exp(-(d * d) / (w * w))
+  // the mouth: corners up, middle a little down, cheeks pushed out above them
+  p.z += front * 0.8 * bell(x - 4.7, 1.4) * bell(p.y - 0.3, 1)
+  p.y += front * grin(x) * (1 - ease(p.y, -1, 4.6)) * ease(p.y, -9, -2.5)
+  // a high round forehead
+  p.y += front * 1.9 * ease(p.y, 2.8, 6) * (1 - ease(x, 3, 6.5))
+  // and full temples, so the cheeks do not end in points
+  p.x += front * side * (1.5 * ease(x, 2.6, 5) * bell(p.y - 5.2, 1.6) - 1.7 * ease(x, 4.6, 7.8) * bell(p.y - 2.6, 2.2))
+  // the sockets, and a heavy ridge above each that runs down towards the nose
+  const dx = x - EYE.x, dy = p.y - EYE.y, brow = dy - 0.85 - dx * 0.42, within = 1 - ease(x, 4, 5.2)
+  p.z -= front * 2 * Math.exp(-Math.pow((dx * dx) / 1.35 + (dy * dy) / 1, 1.5))
+  p.z += front * 0.95 * bell(brow, 0.5) * ease(x, 0.7, 1.9) * within
+  p.y -= front * 0.4 * bell(brow, 0.7) * bell(dx + 0.4, 1.3)
+  p.x -= front * side * 0.3 * bell(dx, 1.5) * bell(dy, 1.5)
+  return p
+}
+/** move every point of a shape through face(), and turn its normals to match */
+function reface(g: THREE.BufferGeometry) {
+  const P = g.attributes.position, N = g.attributes.normal, E = 0.02
+  const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), J = new THREE.Matrix3()
+  for (let i = 0; i < P.count; i++) {
+    p.fromBufferAttribute(P, i)
+    if (p.z < 2) continue
+    const o = face(p.clone())
+    a.set(p.x + E, p.y, p.z); b.set(p.x, p.y + E, p.z); c.set(p.x, p.y, p.z + E)
+    face(a).sub(o); face(b).sub(o); face(c).sub(o)
+    J.set(a.x, b.x, c.x, a.y, b.y, c.y, a.z, b.z, c.z).invert().transpose()
+    n.fromBufferAttribute(N, i).applyMatrix3(J).normalize()
+    P.setXYZ(i, o.x, o.y, o.z); N.setXYZ(i, n.x, n.y, n.z)
+  }
+  return g
+}
+
 function megalodon(skin: THREE.Mesh, tooth: THREE.Mesh, far: THREE.Mesh, uHide: { value: THREE.Texture }, uCrust: { value: THREE.Texture }, env: THREE.Texture, mega: ReturnType<typeof buildMega>, lite: boolean) {
   const { uGape, uHaze } = mega
   const HEAD = `
@@ -35,7 +78,7 @@ function megalodon(skin: THREE.Mesh, tooth: THREE.Mesh, far: THREE.Mesh, uHide: 
   const bend = (m: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial, key: string, frag: (s: string) => string) => {
     m.onBeforeCompile = (s) => {
       const inner = key === 'hide', eye = key === 'eye'
-      Object.assign(s.uniforms, { uGape, uHaze, uT: uTime, uHide, uCrust, uN: blotch(), uEyes })
+      Object.assign(s.uniforms, { uGape, uHaze, uT: uTime, uHide, uCrust, uN: blotch(), uEyes, uStare, uGrin, uShow })
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}${inner ? 'attribute vec2 aIn; varying float vIn;' : eye ? 'varying float vLook;' : ''}`)
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal.yz=turn(lift())*objectNormal.yz;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -45,15 +88,15 @@ function megalodon(skin: THREE.Mesh, tooth: THREE.Mesh, far: THREE.Mesh, uHide: 
             float tl=clamp((2.-position.z)/42.,0.,1.), w=sin(position.z*.105+uT*1.75);
             transformed.x+=w*tl*tl*5.2; }`)
       if (eye) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-        { vec3 ax=vec3(sign(position.x)*.55,-.04,.83); ax.yz=turn(lift())*ax.yz; vLook=dot(normalize(mat3(modelViewMatrix)*ax),normalize(-mvPosition.xyz)); }`)
+        { vec3 ax=vec3(0.,-.1,.99); ax.yz=turn(lift())*ax.yz; vLook=dot(normalize(mat3(modelViewMatrix)*ax),normalize(-mvPosition.xyz)); }`)
       s.fragmentShader = frag(s.fragmentShader.replace('#include <common>', `#include <common>
-          varying vec3 vO; uniform float uHaze,uGape,uT,uEyes; uniform sampler2D uHide,uCrust,uN;${NOISE}${LAID}${TILT}`)
-        .replace('#include <fog_fragment>', key === 'eye' ? '' : 'float murk=fogDensity*uHaze*vFogDepth; gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,1.-exp(-murk*murk));'))
+          varying vec3 vO; uniform float uHaze,uGape,uT,uEyes,uStare,uGrin; uniform vec2 uShow; uniform sampler2D uHide,uCrust,uN;${NOISE}${LAID}${TILT}`)
+        .replace('#include <fog_fragment>', key === 'eye' ? '' : 'float murk=fogDensity*uHaze*vFogDepth; gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,1.-exp(-murk*murk));' + (key === 'tooth' ? '\n// the smile, just barely, where the haze hides everything else\ngl_FragColor.rgb+=diffuseColor.rgb*vec3(.55,.95,1.)*uGrin*smoothstep(5.,10.,vO.z)*(.35+.65*max(0.,normal.z));' : '')))
     }
     m.customProgramCacheKey = () => 'meg' + key
     return m
   }
-  const uEyes = { value: 1 }
+  const uEyes = { value: 1 }, uStare = { value: 0 }, uGrin = { value: 0 }, uShow = { value: new THREE.Vector2(1, 1) }
   const group = new THREE.Group()
   const add = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; group.add(o); return o }
 
@@ -81,7 +124,7 @@ function megalodon(skin: THREE.Mesh, tooth: THREE.Mesh, far: THREE.Mesh, uHide: 
       float close=smoothstep(${f1(MEGA * 75)},${f1(MEGA * 9)},length(vViewPosition));
       vec3 big=texture2D(uN,vO.zy*.021+vO.x*.013).rgb, mid=texture2D(uN,vO.xz*.06+vO.y*.05).rgb;
       vec4 fold=laid(uHide,vO*.085,sw), fine=laid(uHide,vO*.41+.3,sw), crust=laid(uCrust,vO*.16,sw);
-      vec3 raw=diffuseColor.rgb; float wet=max(vIn,smoothstep(.14,.3,raw.r-raw.g)*smoothstep(4.,6.,vO.z)*smoothstep(.4,-.6,vO.y));
+      vec3 raw=diffuseColor.rgb; float wet=max(vIn,smoothstep(.14,.3,raw.r-raw.g)*smoothstep(4.,6.,vO.z)*smoothstep(.4,-.6,vO.y-${f1(SMILE)}*pow(smoothstep(.4,6.4,abs(vO.x)),1.3)));
       // old and dirty: nothing on her is white any more
       float lum=dot(raw,vec3(.33)); vec3 hid=mix(vec3(.022,.028,.031),vec3(.2,.22,.2),smoothstep(.02,.75,lum));
       hid*=.55+.9*fold.w*(.45+.75*fine.w); hid*=mix(.62,1.18,mid.r);
@@ -94,6 +137,9 @@ function megalodon(skin: THREE.Mesh, tooth: THREE.Mesh, far: THREE.Mesh, uHide: 
       float shell=smoothstep(.6,.7,big.r*.3+mid.r*.36+crust.w*.34-.035+.1*smoothstep(1.5,5.,vO.y)*smoothstep(-14.,6.,vO.z)+.08*smoothstep(-2.6,-4.6,vO.y)*smoothstep(2.,6.,vO.z))*(1.-hurt);
       hid=mix(hid,mix(vec3(.07,.075,.06),vec3(.27,.28,.235),crust.w)*(.6+.5*mid.r),shell*.8);
       diffuseColor.rgb=mix(hid,meat,wet);
+      // nothing comes back out of the sockets
+      vec2 so=vec2(abs(vO.x)-${f1(EYE.x - 0.1)},vO.y-${f1(EYE.y)}); float hollow=smoothstep(1.9,.6,length(so*vec2(.95,1.35)))*smoothstep(7.,9.,vO.z);
+      diffuseColor.rgb*=1.-.96*hollow;
       if(!gl_FrontFacing&&vO.z<4.) diffuseColor.rgb=vec3(0.);
       slope=(fold.xyz*1.25+fine.xyz*.8)*(1.-shell)+crust.xyz*2.4*shell;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(roughness+.25*(fold.w-.5),.95,shell),.28,wet);')
@@ -101,8 +147,11 @@ function megalodon(skin: THREE.Mesh, tooth: THREE.Mesh, far: THREE.Mesh, uHide: 
       normal=tilt(normal,slope*close,vO*${f1(MEGA)},-vViewPosition,faceDirection);`)
     .replace('#include <opaque_fragment>', `
       { float r=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.); outgoingLight+=diffuseColor.rgb*vec3(.5,.9,1.2)*r*.5; }
+      { // the little light there is comes from below, and finds her mouth first
+        vec3 wn=normalize((vec4(normal,0.)*viewMatrix).xyz); float low=.35+.65*smoothstep(.5,-.8,wn.y);
+        outgoingLight+=diffuseColor.rgb*vec3(.32,.95,1.)*uStare*low*smoothstep(7.,-1.,vO.y)*smoothstep(3.,10.,vO.z)*3.4; }
       #include <opaque_fragment>`))
-  const g = skin.geometry
+  const g = reface(skin.geometry)
   add(g, hide)
 
   /* ---- teeth: real ones, where the shark had its own, and two more rows waiting behind ---- */
@@ -138,8 +187,12 @@ function megalodon(skin: THREE.Mesh, tooth: THREE.Mesh, far: THREE.Mesh, uHide: 
       // the scan is a fossil; on a living animal the crown is ivory, dirty towards the gum
       vec3 ivory=mix(vec3(.3,.25,.16),vec3(.74,.71,.6),smoothstep(.02,.3,l+(at.y-.45)*.3)); ivory*=.62+.55*texture2D(uN,vO.xy*.7+vO.z*.3).b;
       diffuseColor.rgb=mix(mix(vec3(.24,.09,.07),ivory,smoothstep(.36,.62,at.y)),vec3(.13,.03,.02),smoothstep(.62,.8,texture2D(uN,vO.xz*.21+at.y*.1).g)*.6*smoothstep(1.,.5,at.y));`)
-    .replace('#include <opaque_fragment>', 'outgoingLight*=mix(.35,1.,smoothstep(6.,11.,vO.z));\n#include <opaque_fragment>'))
-  add(mergeGeometries(list)!, enamel)
+    .replace('#include <opaque_fragment>', `outgoingLight*=mix(.35,1.,smoothstep(6.,11.,vO.z));
+      { // the little light there is comes from below, and finds her mouth first
+        vec3 wn=normalize((vec4(normal,0.)*viewMatrix).xyz); float low=.35+.65*smoothstep(.5,-.8,wn.y);
+        outgoingLight+=diffuseColor.rgb*vec3(.32,.95,1.)*uStare*low*smoothstep(7.,-1.,vO.y)*smoothstep(3.,10.,vO.z)*2.2; }
+      #include <opaque_fragment>`))
+  add(reface(mergeGeometries(list)!), enamel)
   list.forEach((q) => q.dispose())
 
   /* ---- a throat to look into ---- */
@@ -160,21 +213,23 @@ function megalodon(skin: THREE.Mesh, tooth: THREE.Mesh, far: THREE.Mesh, uHide: 
       diffuseColor.rgb*=(.3+1.1*fold.w)*smoothstep(-2.5,5.5,vO.z)*(.55+.45*sin(vO.z*2.6+sin(atan(vO.y+1.5,vO.x)*3.)));`)
     .replace('#include <normal_fragment_maps>', `normal=tilt(normal,fold.xyz*1.6,vO*${f1(MEGA)},-vViewPosition,faceDirection);`)))
 
-  /* ---- eyes: black, until something shines on them ---- */
-  const eyes = ((skin.userData.eye ?? skin.parent?.userData.eye) as number[][]).map(([x, y, z, r]) => {
-    const q = new THREE.SphereGeometry(r * 0.56, 28, 20).translate(x * 0.995, y, z + 0.06)
+  /* ---- eyes: small, pale and round, at the bottom of the sockets, and always on you ---- */
+  const eyes = [-1, 1].map((side) => {
+    const q = new THREE.SphereGeometry(EYE.r, 30, 22).translate(side * (EYE.x - 0.2), EYE.y - 0.2, EYE.z)
     q.setAttribute('aBite', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * 2).map((_, i) => i % 2), 2))
-    q.setAttribute('aOut', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count).fill(Math.sign(x)), 1))
     return q
   })
-  add(mergeGeometries(eyes)!, bend(new THREE.MeshBasicMaterial({ fog: false }), 'eye', (s) => s
+  add(mergeGeometries(eyes)!, bend(new THREE.MeshBasicMaterial({ fog: false, transparent: true }), 'eye', (s) => s
     .replace('varying vec3 vO;', 'varying vec3 vO; varying float vLook;')
     .replace('#include <map_fragment>', `
-      { vec3 c=vec3(sign(vO.x)*${f1(Math.abs((skin.userData.eye ?? skin.parent?.userData.eye)[0][0]) * 0.995)},${f1((skin.userData.eye ?? skin.parent?.userData.eye)[0][1])},${f1((skin.userData.eye ?? skin.parent?.userData.eye)[0][2] + 0.06)}), n=normalize(vO-c), ax=normalize(vec3(sign(vO.x)*.55,-.04,.83));
-        float a=acos(clamp(dot(n,ax),-1.,1.)), t=texture2D(uN,n.yz*.6+n.x*.3).g; vec3 q=n-ax*dot(n,ax); float slit=abs(q.x*.83-q.z*.55*sign(vO.x));
-        float ring=smoothstep(1.02,.5,a), pupil=smoothstep(.05,.13,slit+.05*smoothstep(.2,.75,a));
-        // light thrown back from behind the pupil, as sharks' eyes do
-        diffuseColor.rgb=mix(vec3(.004),mix(vec3(.02,.12,.08),vec3(.34,.62,.36),smoothstep(1.1,.25,a))*(.5+.9*t)*pupil,ring)*uEyes*mix(.16,1.15,smoothstep(.35,.95,vLook)); }`)))
+      { vec3 c=vec3(sign(vO.x)*${f1(EYE.x - 0.2)},${f1(EYE.y - 0.2)},${f1(EYE.z)}), n=normalize(vO-c), ax=normalize(vec3(-sign(vO.x)*.06,-.12,1.));
+        float a=acos(clamp(dot(n,ax),-1.,1.)), turnOf=atan(n.y,n.x), t=texture2D(uN,vec2(turnOf*.9,a*.25)).g;
+        float iris=smoothstep(.74,.6,a), pupil=smoothstep(.15,.21,a), veins=smoothstep(.55,.75,texture2D(uN,vec2(turnOf*1.6,a*.12)).r);
+        vec3 white=mix(vec3(.045,.05,.04),vec3(.05,.006,.004),veins*.8)*smoothstep(1.3,.6,a);
+        vec3 pale=mix(vec3(.62,.72,.5),vec3(.07,.13,.1),smoothstep(.18,.7,a))*(.65+.6*t);
+        diffuseColor.rgb=mix(white,pale*pupil,iris)*uEyes*mix(.25,1.1,smoothstep(.3,.9,vLook))*smoothstep(.5,.15,n.y-(n.x*sign(vO.x))*.42);
+        // each eye can sink into the dark on its own
+        diffuseColor.a=vO.x<0.?uShow.x:uShow.y; if(uEyes*diffuseColor.a<.06) discard; } // shut: nothing there at all`)))
 
   /* ---- from whoever tried before ---- */
   const pos = g.attributes.position, iron: THREE.BufferGeometry[] = []
@@ -199,7 +254,7 @@ function megalodon(skin: THREE.Mesh, tooth: THREE.Mesh, far: THREE.Mesh, uHide: 
   scrap.setAttribute('aBite', new THREE.BufferAttribute(new Float32Array(sp.count * 2).map((_, i) => 1 - (i % 2)), 2))
   add(scrap, bend(new THREE.MeshStandardMaterial({ map: mega.plate, roughness: 0.7, side: THREE.DoubleSide }), 'scrap', (s) => s
     .replace('#include <map_fragment>', '#include <map_fragment>\nif(texture2D(uN,vMapUv*vec2(.5,.2)).g*.5+min(min(vMapUv.x,1.-vMapUv.x)*2.4,min(vMapUv.y,1.-vMapUv.y))*2.2<.34) discard; diffuseColor.rgb*=.75;')))
-  return { group, look: (eyes: number) => { uEyes.value = eyes * 1.5 } }
+  return { group, look: (eyes: number, stare: number, grin: number, one: number, other: number) => { uShow.value.set(one, other); uGrin.value = grin; uEyes.value = eyes * 1.5; uStare.value = stare } }
 }
 
 /* ---------------------------------------------------- unknown creature --- */
@@ -261,7 +316,7 @@ function creature(parts: Part[], env: THREE.Texture): Eel {
   } }
 }
 
-/* ----------------------------------------------------------- MATSYA-01 --- */
+/* ----------------------------------------------------------- K-129 --- */
 /** where the hull gave way, as a height along it for every angle round it */
 const TEAR = `float tear(vec3 p){ float a=atan(p.y,p.x); return .2*sin(a*2.+.7)+.13*sin(a*5.+2.1)+.05*sin(a*13.)+.035*sin(a*31.+1.); }`
 const tear = (x: number, y: number) => { const a = Math.atan2(y, x); return 0.2 * Math.sin(a * 2 + 0.7) + 0.13 * Math.sin(a * 5 + 2.1) }
@@ -274,12 +329,12 @@ function firstBoat(lib: Record<string, Part[]>, tooth: THREE.Mesh, uRust: { valu
   const ruin = (from: THREE.MeshStandardMaterial, half: number, kind: 'paint' | 'metal' | 'plate' | 'glass') => {
     const m = new THREE.MeshStandardMaterial({ map: from.map, vertexColors: from.vertexColors, roughness: kind === 'glass' ? 0.25 : 0.72, metalness: kind === 'metal' ? 0.35 : 0.1, envMap: env, envMapIntensity: 0.5, side: THREE.DoubleSide })
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uRust, uCrust, uN: blotch() })
+      Object.assign(s.uniforms, { uRust, uCrust, uN: blotch(), uHalf: { value: half } })
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO,vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvW=normalize(mat3(modelMatrix)*objectNormal);')
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vO,vW; uniform sampler2D uRust,uCrust,uN;${LAID}${TILT}${TEAR}`)
-        .replace('#include <clipping_planes_fragment>', half ? `float edge=(vO.z-(${half > 0 ? '-.5' : '-.8'}+tear(vO)))*${half.toFixed(1)}; if(edge<0.) discard;
-          ${kind === 'paint' ? 'if(texture2D(uN,vO.zy*.31+vO.x*.17).r*.6+texture2D(uN,vO.zx*.8).g*.4>.77+.1*smoothstep(.2,1.2,edge)) discard;' : ''}` : 'float edge=1.;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vO,vW; uniform sampler2D uRust,uCrust,uN; uniform float uHalf;${LAID}${TILT}${TEAR}`)
+        .replace('#include <clipping_planes_fragment>', `float edge=uHalf==0.?1.:(vO.z-((uHalf>0.?-.5:-.8)+tear(vO)))*uHalf; if(edge<0.) discard;
+          ${kind === 'paint' ? 'if(uHalf!=0.&&texture2D(uN,vO.zy*.31+vO.x*.17).r*.6+texture2D(uN,vO.zx*.8).g*.4>.77+.1*smoothstep(.2,1.2,edge)) discard;' : ''}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 w=sides(normalize(cross(dFdx(vO),dFdy(vO)))), p=vO*.36+.21;
           vec3 rust=texture2D(uRust,p.zy).rgb*w.x+texture2D(uRust,p.xz).rgb*w.y+texture2D(uRust,p.xy).rgb*w.z;
@@ -289,18 +344,18 @@ function firstBoat(lib: Record<string, Part[]>, tooth: THREE.Mesh, uRust: { valu
             : kind === 'plate' ? 'diffuseColor.rgb=mix(diffuseColor.rgb*.8,vec3(.12,.045,.02)*(.5+q.z),smoothstep(.55,.8,q.x*.5+q.y*.5)*.8);'
               : kind === 'glass' ? 'diffuseColor.rgb*=.3; if(q.y*.6+q.x*.4>.42) discard;'
                 : 'diffuseColor.rgb=mix(diffuseColor.rgb*.45,vec3(.15,.06,.028)*(.35+1.5*q.z),.35+.6*eaten);'}
-          ${half ? 'diffuseColor.rgb*=mix(.35,1.,smoothstep(.0,.16,edge)); if(!gl_FrontFacing) diffuseColor.rgb=diffuseColor.rgb*.2+vec3(.004,.006,.006);' : ''}
+          if(uHalf!=0.) diffuseColor.rgb*=mix(.35,1.,smoothstep(.0,.16,edge)); if(uHalf!=0.&&!gl_FrontFacing) diffuseColor.rgb=diffuseColor.rgb*.2+vec3(.004,.006,.006);
           float settled=smoothstep(.25,.85,vW.y+(q.y-.5)*.8)*(gl_FrontFacing?1.:0.);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.17,.14)*(.6+.6*q.z),settled*${kind === 'plate' ? '.2' : '.8'});`)
         .replace('#include <normal_fragment_maps>', `normal=tilt(normal,grit.xyz*${kind === 'plate' ? '.35' : '(.35+1.1*max(eaten,settled))'},vO*2.2,-vViewPosition,faceDirection);`)
     }
-    m.customProgramCacheKey = () => `ruin${half}${kind}`
+    m.customProgramCacheKey = () => `ruin${kind}`
     return m
   }
   const plate = canvasTexture(800, 190, (g, w, h) => {
     g.fillStyle = '#d49a28'; g.fillRect(0, 0, w, h)
     g.font = `130px ${DISPLAY}`; g.textAlign = 'center'; g.fillStyle = '#7d1f12'
-    g.fillText('MATSYA-01', w / 2, 142, 760)
+    g.fillText('K-129', w / 2, 142, 760)
   })
   /** crush it: buckled where it was bitten, dented further along */
   const dents: [P3, number, number][] = [[[1, 0.3, 1.5], 0.8, 0.3], [[-0.9, 0.7, 1.1], 0.7, 0.26], [[0.2, -1.1, 1], 0.8, 0.25], [[0.7, 0.8, -1.4], 0.6, 0.22], [[-1, -0.1, -1.3], 0.7, 0.34]]
@@ -375,7 +430,7 @@ function firstBoat(lib: Record<string, Part[]>, tooth: THREE.Mesh, uRust: { valu
   t.matrix.copy(new THREE.Matrix4().compose(v3([X - 0.4, floorAt(X, Z) - 0.2, Z - 4.6]), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.16, -0.22, -0.1, 'YXZ')), new THREE.Vector3(TALL, TALL, TALL)).multiply(new THREE.Matrix4().makeRotationZ(Math.PI)))
   t.castShadow = t.receiveShadow = true
   group.add(t)
-  solids.push({ x: X + 5.6, z: Z + 0.6, hx: 3.2, hz: 2.8, top: Y + 5 }, { x: X - 5.4, z: Z + 1.4, hx: 1.9, hz: 2, top: Y + 2.4 }, { x: X, z: Z - 5, hx: 5.6, hz: 2.4, top: Y + 7 }, { x: X, z: Z - 5.6, hx: 2.6, hz: 2.2, top: Y + 13 })
+  solids.push({ x: X + 5.6, z: Z + 0.6, hx: 3.2, hz: 2.8, top: Y + 5 }, { x: X - 5.4, z: Z + 1.4, hx: 1.9, hz: 2, top: Y + 2.4 }, { x: X, z: Z - 5, hx: 5.6, hz: 2.4, top: Y + 3.4 }, { x: X + 3.4, z: Z - 5.4, hx: 2.4, hz: 1.7, top: Y + 7.5 })
 
   /* ---- plates and pipes thrown about ---- */
   const bits = new Kit()
@@ -415,8 +470,8 @@ function soften(g: THREE.BufferGeometry) {
 
 /* ------------------------------------------------------------- the lot --- */
 export interface Deep { update(cam: THREE.Vector3): void }
-export async function loadDeep(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, lite: boolean, alive: () => boolean, real: { env: THREE.Texture; lib: Record<string, Part[]> }, mega: ReturnType<typeof buildMega>, world: THREE.Group, first: THREE.Object3D, solids: Solid[], hatch: (e: Eel) => void): Promise<Deep | null> {
-  const path = lite ? '/models/lite/' : '/models/', loader = new GLTFLoader().setPath(path).setMeshoptDecoder(MeshoptDecoder), pics = new THREE.TextureLoader().setPath(path)
+export async function loadDeep(renderer: THREE.WebGLRenderer, warm: Warm, lite: boolean, alive: () => boolean, real: { env: THREE.Texture; lib: Record<string, Part[]> }, mega: ReturnType<typeof buildMega>, world: THREE.Group, first: THREE.Object3D, solids: Solid[], hatch: (e: Eel) => void): Promise<Deep | null> {
+  const path = lite ? '/models/lite/' : '/models/', loader = new GLTFLoader().setPath(path).setMeshoptDecoder(MeshoptDecoder)
   /** models arrive packed into small integers; unpack them where they stand */
   const meshes = async (name: string) => {
     const g = await loader.loadAsync(name + '.glb'), out: THREE.Mesh[] = []
@@ -441,7 +496,7 @@ export async function loadDeep(renderer: THREE.WebGLRenderer, scene: THREE.Scene
     return out
   }
   const pic = async (name: string, colour = false) => {
-    const t = await pics.loadAsync(name + '.webp')
+    const t = await picture(`${path}${name}.webp`)
     t.wrapS = t.wrapT = THREE.RepeatWrapping
     t.anisotropy = 8
     if (colour) t.colorSpace = THREE.SRGBColorSpace
@@ -461,7 +516,7 @@ export async function loadDeep(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   for (const g of [beast.group, eel.mesh, boat]) g.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m) for (const t of [m.map, m.normalMap]) if (t) pictures.add(t) })
   for (const m of eelParts) { const n = (m.material as THREE.MeshStandardMaterial).normalMap; if (n) { n.colorSpace = THREE.NoColorSpace; pictures.add(n) } }
   for (const t of pictures) { renderer.initTexture(t); await breathe() }
-  for (const g of [beast.group, eel.mesh, boat]) { await renderer.compileAsync(g, cam, scene); if (!alive()) return null }
+  for (const g of [beast.group, eel.mesh, boat]) { await warm(g); if (!alive()) return null }
   mega.become(beast.group, beast.look)
   hatch(eel)
   first.visible = false

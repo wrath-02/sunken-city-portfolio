@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { DISPLAY, Kit, OLD, canvasTexture, materials, underwaterMaterial } from './kit'
 import { BRONZE, RED, buildSub as oldSub } from './parts'
 
-/** MATSYA-02. She is on screen all the time, so she gets the most care: plated and riveted
+/** K-130. She is on screen all the time, so she gets the most care: plated and riveted
  *  hull, brass fittings, tanks along her sides and a proper propeller in a guard ring.
  *  Nose towards -z. */
 const TAU = Math.PI * 2

@@ -1,5 +1,5 @@
 import { skills } from '../data/skills'
-import { projects } from '../data/projects'
+import { projects, treasure } from '../data/projects'
 import { experience } from '../data/experience'
 
 /** Single source of truth for where everything is. No three.js in here, so the
@@ -29,7 +29,7 @@ export function baseFloor(z: number) {
 
 const ramp = (z: number, from: number, to: number) => smooth(Math.max(0, Math.min(1, (from - z) / (from - to))))
 /** Past the edge the valley runs on, narrows to a pass, and behind the pass the
- *  walls fall away into open black water: the plain where MATSYA-01 lies. */
+ *  walls fall away into open black water: the plain where K-129 lies. */
 const PASS_IN = EDGE - 104, PASS_OUT = EDGE - 176, PLAIN = EDGE - 216
 /** Half width of the valley. It opens into a wide basin around the beacon. */
 export function valley(z: number) {
@@ -113,10 +113,14 @@ export interface Discovery {
   /** where the camera sits to look at it, measured outward from its face */
   dist: number
   reach: number
+  /** the sub parks to the left instead of the right: something stands there */
+  left?: boolean
+  /** not there until the logbook is full */
+  hidden?: boolean
 }
 
 /* Everything below is laid out from the data files, so a new skill, project or
- * job finds its own place. Room for about 20 skills, 8 projects and 7 jobs. */
+ * job finds its own place. Room for about 20 skills, 7 projects and 7 jobs. */
 
 /** distance between tablets; they close up when there are more of them */
 export const TABLET_GAP = Math.min(7, 42 / Math.max(1, Math.ceil(skills.length / 2) - 1))
@@ -130,10 +134,10 @@ const tablets: Discovery[] = skills.map((s, i) => {
 
 const F = -16
 const CRATES: [number, number, number, number][] = [[-9.6, F + 1.5, -107.2, 0.42], [-1.6, F + 1.5, -108.2, 0.1], [5.8, F + 1.5, -106.6, -0.14], [13, F + 1.5, -103.8, -0.5],
-  [19.8, F + 1.9, -99.6, -0.75], [-16.6, F + 1.9, -105.4, 0.66], [2.2, F + 5.2, -112, 0], [10.4, F + 5, -110.4, -0.3]]
+  [-16.6, F + 1.9, -105.4, 0.66], [2.2, F + 5.2, -112, 0], [10.4, F + 5, -110.4, -0.3]]
 const containers: Discovery[] = projects.map((p, i) => ({
   id: `project:${p.id}`, ref: p.id, kind: 'project', zone: 'projects', title: p.title, prompt: `Open the ${p.title} chest`,
-  at: [CRATES[i % 8][0], CRATES[i % 8][1], CRATES[i % 8][2]], face: CRATES[i % 8][3], size: [6, 2.6], dist: 9, reach: 15,
+  at: [CRATES[i % 7][0], CRATES[i % 7][1], CRATES[i % 7][2]], face: CRATES[i % 7][3], size: [6, 2.6], dist: 9, reach: 15,
 }))
 
 /** The newest three jobs share the temple front, which widens to fit. Older ones
@@ -145,7 +149,7 @@ function doorSpot(i: number): Pick<Discovery, 'at' | 'face' | 'size' | 'dist' | 
   return { at: [x, floorAt(x, z) + 4.6, z], face: -side * 1.05, size: [4.6, 6.4], dist: 10, reach: 15 }
 }
 const doors: Discovery[] = experience.map((e, i) => ({
-  id: `job:${e.id}`, ref: e.id, kind: 'job', zone: 'experience', title: e.company, prompt: `Open the ${e.company.replace(/\s*\(.*\)/, '')} door`,
+  id: `job:${e.id}`, ref: e.id, kind: 'job', left: i > 0, zone: 'experience', title: e.company, prompt: `Open the ${e.company.replace(/\s*\(.*\)/, '')} door`,
   ...doorSpot(i),
 }))
 
@@ -154,15 +158,31 @@ export const HAB: Vec3 = [-22, -52, -264]
 /** beacon base */
 export const BEACON: Vec3 = [8, -82, -364]
 
-/** where MATSYA-01 ended up */
+/** where K-129 ended up */
 export const WRECK: Vec3 = [0, -94.4, EDGE - 430]
 
+/** the last chest lies under the sand on the open side of the wreck, and comes up when everything else is found */
+const HOARD: [number, number] = [21.5, -94.5]
+export const TREASURE: Discovery = {
+  id: `project:${treasure.id}`, ref: treasure.id, kind: 'project', zone: 'projects', title: treasure.title, prompt: 'Open the new chest', hidden: true,
+  at: [HOARD[0], floorAt(...HOARD) + 1.4, HOARD[1]], face: -0.95, size: [6, 2.6], dist: 9, reach: 15,
+}
+
 export const DISCOVERIES: Discovery[] = [
-  ...tablets, ...containers, ...doors,
+  ...tablets, ...containers, TREASURE, ...doors,
   { id: 'about:me', ref: 'me', kind: 'about', zone: 'about', title: 'About Anshul', prompt: 'Look inside the habitat', at: [HAB[0], HAB[1] + 4.2, HAB[2] + 1], face: 0.35, size: [9, 6], dist: 13, reach: 20 },
   { id: 'contact:beacon', ref: 'beacon', kind: 'contact', zone: 'contact', title: 'Send a message', prompt: 'Transmit from the beacon', at: [BEACON[0], BEACON[1] + 8.5, BEACON[2]], face: 0, size: [8, 12.5], dist: 21, reach: 36 },
   { id: 'secret:zyrex', ref: 'zyrex', kind: 'secret', zone: 'contact', title: 'Unknown creature', prompt: 'Scan… whatever that is', at: [0, -999, 0], face: 0, size: [6, 4], dist: 15, reach: 18 },
-  { id: 'wreck:matsya-01', ref: 'matsya-01', kind: 'wreck', zone: 'contact', title: 'MATSYA-01', prompt: 'Read what is left of its log', at: [WRECK[0], WRECK[1] + 1.6, WRECK[2]], face: 0, size: [11, 5], dist: 11, reach: 21 },
+  { id: 'wreck:matsya-01', ref: 'matsya-01', kind: 'wreck', zone: 'contact', title: 'K-129', prompt: 'Read what is left of its log', at: [WRECK[0], WRECK[1] + 1.6, WRECK[2]], face: 0, size: [11, 5], dist: 11, reach: 21 },
 ]
-export const COUNTED = DISCOVERIES.filter((d) => d.kind !== 'secret' && d.kind !== 'wreck')
+/** Where the marker floats over each stop, and the z at which that stop lies behind you.
+ *  The marker stays on a stop until you are past it, and only then moves to the next. */
+export const MARKS: { zone: ZoneId; at: Vec3; past: number }[] = [
+  { zone: 'skills', at: [0, 6.1, -14 - TABLET_GAP], past: Math.min(...tablets.map((d) => d.at[2])) },
+  { zone: 'projects', at: [2, -3, -106], past: -124 },
+  { zone: 'experience', at: [0, -19, -199], past: -214 },
+  { zone: 'about', at: [HAB[0], HAB[1] + 9, HAB[2]], past: HAB[2] - 6 },
+  { zone: 'contact', at: [BEACON[0], BEACON[1] + 17, BEACON[2]], past: BEACON[2] },
+]
+export const COUNTED = DISCOVERIES.filter((d) => d.kind !== 'secret' && d.kind !== 'wreck' && !d.hidden)
 export const byId = (id: string | null) => DISCOVERIES.find((d) => d.id === id) ?? null

@@ -168,7 +168,7 @@ export function rock(k: Kit, x: number, y: number, z: number, s: number, tall = 
 }
 
 /* ------------------------------------------------------------- the sub --- */
-/** hull, tower, fins and fittings. MATSYA-01 is the same boat, with its name further aft. */
+/** hull, tower, fins and fittings. K-129 is the same boat, with its name further aft. */
 export function subBody(k: Kit, plate: THREE.Texture, plateAt = -0.2, fine = 48) {
   const hull = [[0, -2.1], [0.5, -2.02], [0.92, -1.6], [1.1, -0.9], [1.12, 0.3], [0.95, 1.3], [0.55, 2.1], [0.2, 2.45], [0, 2.5]].map((a) => new THREE.Vector2(a[0], a[1]))
   k.geo(new THREE.LatheGeometry(new THREE.SplineCurve(hull).getPoints(fine === 48 ? 40 : fine).map((v) => new THREE.Vector2(Math.max(0, v.x), v.y)), fine), YELLOW, 'paint', 0, 0, 0, Math.PI / 2)

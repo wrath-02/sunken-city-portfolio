@@ -19,14 +19,14 @@ const GLIDERS: [number, number, number, number, number][] = [[2, -80, -624, 9, 4
 export type Brood = Record<'crab' | 'isopod' | 'ray' | 'eel', Part[]>
 
 /** wet skin in the dark: scanned colour, a cold rim, and lamps kept from bleaching it */
-function skin(p: Part, env: THREE.Texture, key: string, move: string, light = '', shape = '') {
+function skin(p: Part, env: THREE.Texture, key: string, move: string, light = '', shape = '', reach = 0, nth = 0) {
   const from = p.mat as THREE.MeshStandardMaterial, scan = !!p.geo.attributes.color
   const m = underwaterMaterial(new THREE.MeshStandardMaterial({ map: from.map, vertexColors: scan, roughness: 0.42, envMap: env, envMapIntensity: 0.9, side: THREE.DoubleSide })), wet = m.onBeforeCompile
-  const u = { uGo: { value: 0 }, uUp: { value: 1 }, uNod: { value: 0 } }
+  const u = { uGo: { value: 0 }, uUp: { value: 1 }, uNod: { value: 0 }, uBody: { value: new THREE.Vector2(reach, nth) } }
   m.onBeforeCompile = (s, r) => {
     wet.call(m, s, r)
     Object.assign(s.uniforms, u, { uT: uTime, uN: blotch() })
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 oP; uniform float uGo,uUp,uNod;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 oP; uniform float uGo,uUp,uNod; uniform vec2 uBody;')
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${shape}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\noP=position;\n${move}`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 oP; uniform sampler2D uN; uniform float uGo,uUp;')
@@ -72,11 +72,11 @@ export function buildAliens() {
       // head at the top, looking at you: the last stretch of the body bends over forwards
       const L = 11, THICK = 13
       const curve = `
-        float d=${reach.toFixed(2)}*uUp+.0-(-position.z)*${L.toFixed(1)}, a=1.15, top=${reach.toFixed(2)}*uUp-a, u=clamp((d-top)/a,0.,1.), th=u*(1.25+uNod)+.001, big=1.25+uNod;
+        float d=uBody.x*uUp+.0-(-position.z)*${L.toFixed(1)}, a=1.15, top=uBody.x*uUp-a, u=clamp((d-top)/a,0.,1.), th=u*(1.25+uNod)+.001, big=1.25+uNod;
         vec3 mid=vec3(0.,min(d,top)+(u>0.?sin(th)*a/big:0.),u>0.?(1.-cos(th))*a/big:0.);
-        float sway=max(0.,d)*max(0.,d)*.022; mid.x+=sin(uT*.9+${(i * 1.7).toFixed(1)}+d*.5)*sway; mid.z+=cos(uT*.7+${(i * 2.3).toFixed(1)}+d*.4)*sway;
+        float sway=max(0.,d)*max(0.,d)*.022; mid.x+=sin(uT*.9+uBody.y*1.7+d*.5)*sway; mid.z+=cos(uT*.7+uBody.y*2.3+d*.4)*sway;
         vec3 F=vec3(0.,cos(th),sin(th)), Y=vec3(0.,sin(th),-cos(th)), X=vec3(1.,0.,0.);`
-      const b = brood.eel.map((p) => skin(p, env, 'eel' + i + !!p.geo.attributes.color, `transformed=mid+(X*position.x*mix(1.,2.1,smoothstep(.15,.24,-position.z))+Y*position.y)*mix(1.,min(1.,.031/max(.001,length(position.xy))),smoothstep(.085,.1,-position.z)*(1.-smoothstep(.16,.22,-position.z)))*${THICK.toFixed(1)}*(1.+.25*smoothstep(.14,.0,-position.z)); if(d<-1.2) transformed=vec3(0.,-1.2,0.);`, EEL, `${curve}\nobjectNormal=X*normal.x+Y*normal.y+F*normal.z;`))
+      const b = brood.eel.map((p) => skin(p, env, 'eel' + !!p.geo.attributes.color, `transformed=mid+(X*position.x*mix(1.,2.1,smoothstep(.15,.24,-position.z))+Y*position.y)*mix(1.,min(1.,.031/max(.001,length(position.xy))),smoothstep(.085,.1,-position.z)*(1.-smoothstep(.16,.22,-position.z)))*${THICK.toFixed(1)}*(1.+.25*smoothstep(.14,.0,-position.z)); if(d<-1.2) transformed=vec3(0.,-1.2,0.);`, EEL, `${curve}\nobjectNormal=X*normal.x+Y*normal.y+F*normal.z;`, reach, i))
       const g = new THREE.Group(), y = floorAt(x, z)
       for (const q of b) g.add(q.mesh)
       // the lip of the burrow

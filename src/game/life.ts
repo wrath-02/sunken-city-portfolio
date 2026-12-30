@@ -19,13 +19,15 @@ export function buildLife(density: number) {
   const group = new THREE.Group()
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3()
 
+  const view = new THREE.Vector3()
+
   /* fish */
   const per = Math.round(62 * density)
   const geo = fishGeometry()
   const schools = SCHOOLS.map(([x, y, z, col, r]) => {
     const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 }), per)
     m.castShadow = density === 1
-    m.frustumCulled = false
+    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), 10)
     group.add(m)
     const fish = [...Array(per)].map(() => ({ x: rnd(-3.4, 3.4), y: rnd(-1.3, 1.3), z: rnd(-2.4, 2.4), p: rnd(6.3), s: rnd(0.6, 1.2) }))
     return { m, x, y, z, r, fish, k: 1 }
@@ -160,9 +162,9 @@ export function buildLife(density: number) {
   const STEP = 0.37
   let run: { curve: THREE.CatmullRomCurve3; length: number; at: number; t: number; gone: boolean } | null = null
   let trail: THREE.Vector3[] = [], loopAt = 0
-  // it circles the empty stretch halfway from the last line to the broken boards
+  // it circles well past the last line, just short of the first broken board
   const GAP = 0.028
-  const path = (a: number, out: THREE.Vector3) => out.set(Math.cos(a) * 14, -73 + Math.sin(a * 2.3) * 2.2, EDGE - 52 + Math.sin(a) * 13)
+  const path = (a: number, out: THREE.Vector3) => out.set(Math.cos(a) * 14, -74.5 + Math.sin(a * 2.3) * 2.2, EDGE - 76 + Math.sin(a) * 13)
   const flee = (sub: THREE.Vector3) => {
     if (run) return
     const on = path(loopAt + 0.02, new THREE.Vector3()).sub(head).normalize()
@@ -188,11 +190,15 @@ export function buildLife(density: number) {
     flee,
     fleeing: () => run !== null,
     calm: () => { run = null },
-    update(t: number, dt: number, cam: THREE.Vector3, sub: THREE.Vector3, heading: number, speed: number) {
+    update(t: number, dt: number, cam: THREE.Vector3, ahead: THREE.Vector3, sub: THREE.Vector3, heading: number, speed: number) {
       for (const s of schools) {
         s.m.visible = Math.abs(s.z - cam.z) < 75
         if (!s.m.visible) continue
         const a = t * 0.16 + s.x, cx = s.x + Math.cos(a) * s.r, cz = s.z + Math.sin(a) * s.r
+        s.m.boundingSphere!.center.set(cx, s.y, cz)
+        // nobody watches a school well behind the camera
+        view.copy(s.m.boundingSphere!.center).sub(cam)
+        if (view.dot(ahead) < -14) continue
         s.fish.forEach((f, i) => {
           const wide = s.k === 1 ? 1 : 1.55
           P.set(cx + f.x * wide + Math.sin(t * 0.37 + f.p * 2) * 0.5, s.y + f.y * wide + Math.sin(t + f.p) * 0.12, cz + f.z * wide + Math.cos(t * 0.31 + f.p * 3) * 0.5)
@@ -206,11 +212,15 @@ export function buildLife(density: number) {
       const deep = cam.z < -190
       jellyMeshes.forEach((m) => (m.visible = deep))
       if (deep) {
-        jellies.forEach((j, i) => {
+        let shown = 0
+        jellies.forEach((j) => {
+          view.set(j.x, j.y, j.z).sub(cam)
+          if (view.lengthSq() > 125 * 125 || view.dot(ahead) < -8) return
           M.compose(P.set(j.x + Math.sin(t * 0.1 + j.p) * 2, j.y + Math.sin(t * 0.35 + j.p) * 1.4, j.z), Q.setFromEuler(E.set(Math.sin(t * 0.3 + j.p) * 0.2, j.p, 0.1)), S.setScalar(j.s))
-          jellyMeshes.forEach((m) => m.setMatrixAt(i, M))
+          jellyMeshes.forEach((m) => m.setMatrixAt(shown, M))
+          shown++
         })
-        jellyMeshes.forEach((m) => (m.instanceMatrix.needsUpdate = true))
+        jellyMeshes.forEach((m) => { m.count = shown; m.instanceMatrix.needsUpdate = true })
       }
       emit += dt * (5 + Math.abs(speed) * 3.5)
       while (emit > 1) {

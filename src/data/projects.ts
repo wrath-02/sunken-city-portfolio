@@ -14,6 +14,23 @@ export interface Project {
 
 export const projects: Project[] = [
   {
+    id: 'kaido',
+    title: 'Kaido',
+    status: 'Live',
+    summary: 'A fast, Claude-first code editor for macOS and Windows, built on Zed.',
+    description:
+      'A free desktop code editor with Claude Code at its centre. Kaido is my fork of Kade, which is itself built on Zed, so it has Zed’s speed, Git that works the way it does in VS Code, and Claude chats right beside your files. I gave it its own name and look, added the features below, and run its website and its Mac and Windows releases.',
+    stack: ['Rust', 'GPUI', 'Claude Code', 'macOS', 'Windows'],
+    features: [
+      'A Spotify player in the status bar that plays by itself, without the Spotify app',
+      'Color themes made for VS Code, found on Open VSX and installed with one click',
+      'The README, changelog and downloads of an extension, before you install it',
+      'Looks for a new version every day, and installs it for you on the Mac',
+    ],
+    github: 'https://github.com/wrath-02/kaido',
+    demo: 'https://kaido-editor.vercel.app',
+  },
+  {
     id: 'doc-fusion',
     title: 'Doc Fusion',
     status: 'Completed',
@@ -48,23 +65,6 @@ export const projects: Project[] = [
     demo: '',
   },
   {
-    id: 'face-recognition',
-    title: 'Multi-Person Face Recognition',
-    status: 'Completed',
-    summary: 'A real-time computer-vision system recognizing multiple faces at once.',
-    description:
-      'A real-time multi-person face-recognition system in Python using OpenCV and dlib, achieving 94% accuracy across varying lighting, angles, and distances. Frame processing was tuned with GPU acceleration and multithreading for ~30% faster, smoother real-time operation.',
-    stack: ['Python', 'OpenCV', 'dlib', 'Multithreading'],
-    features: [
-      '94% accuracy across lighting, angle, and distance variation',
-      'Real-time multi-face detection + recognition',
-      'GPU acceleration + Python multithreading',
-      '~30% faster frame processing / response time',
-    ],
-    github: 'https://github.com/wrath-02',
-    demo: '',
-  },
-  {
     id: 'cyber-dev-city',
     title: 'Cyber Dev City',
     status: 'Completed',
@@ -82,3 +82,22 @@ export const projects: Project[] = [
     demo: '',
   },
 ]
+
+/** Not in the list above on purpose: its chest only comes up once everything else has been found. */
+export const treasure: Project = {
+  id: 'sunken-city',
+  title: 'Sunken City',
+  status: 'Completed',
+  summary: 'This portfolio: a drowned city you explore by submarine, right in the browser.',
+  description:
+    'The project you have been inside all along. A city, a shipwreck and everything that lives past the last line, drawn in real time with three.js and React. There is no game engine underneath: the driving, the water, the way the creatures move and the sound were all made for this one place. You found everything in it, so this one is yours to open.',
+  stack: ['Three.js', 'TypeScript', 'React', 'GLSL', 'Web Audio'],
+  features: [
+    'The city builds itself from the same data as the résumé: a new project becomes a new chest',
+    'Its own shaders for caustics, silt, algae and the murk that closes in as you go deeper',
+    'Whales recorded by NOAA, slowed down until they are far too big',
+    'Runs on a phone, and the plain résumé page never loads any of the 3D',
+  ],
+  github: 'https://github.com/wrath-02/sunken-city-portfolio',
+  demo: '',
+}

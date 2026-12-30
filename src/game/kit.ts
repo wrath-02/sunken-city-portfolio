@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { aged } from './surface'
@@ -38,11 +39,36 @@ export function fit(g: CanvasRenderingContext2D, text: string, max: number, size
   while (g.measureText(text).width > max && size > 8)
 }
 
+// A lamp whose light does not reach this pixel should cost nothing there. Same picture, less work.
+const LIT = 'lights_fragment_begin', chunk = THREE.ShaderChunk[LIT]
+THREE.ShaderChunk[LIT] = chunk.replace(/(\t+)RE_Direct\( directLight/g, '$1if ( directLight.visible ) RE_Direct( directLight')
+
+/* The ripples of light repeat every few metres, so one small tile of them, drawn once a frame, serves every surface. */
+const uCau = { value: null as THREE.Texture | null }
+export function ripples(renderer: THREE.WebGLRenderer) {
+  const N = 512, tile = new THREE.WebGLRenderTarget(N, N, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, depthBuffer: false })
+  tile.texture.anisotropy = 4
+  uCau.value = tile.texture
+  const quad = new FullScreenQuad(new THREE.ShaderMaterial({
+    uniforms: { uT: uTime }, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `varying vec2 u; uniform float uT;
+        float cau(vec2 p){ vec2 i=p; float c=1.;
+          for(int n=0;n<4;n++){ float t=uT*.55*(1.-3.2/float(n+1));
+            i=p+vec2(cos(t-i.x)+sin(t+i.y), sin(t-i.y)+cos(t+i.x));
+            c+=1./length(vec2(p.x/(sin(i.x+t)/.005), p.y/(cos(i.y+t)/.005))); }
+          c/=4.; c=1.17-pow(c,1.4); return pow(abs(c),8.); }
+      void main(){ gl_FragColor=vec4(vec3(min(cau(u*6.2831-250.),1.5)/1.5),1.); }`,
+  }))
+  return () => { const old = renderer.getRenderTarget(); renderer.setRenderTarget(tile); quad.render(renderer); renderer.setRenderTarget(old) }
+}
+
 /** Sunlight caustics that crawl over up-facing surfaces and die out with depth,
  *  plus optional current sway (height above the root is stored in uv.y). */
 function underwater<T extends THREE.Material>(m: T, sway = false): T {
   m.onBeforeCompile = (s) => {
     s.uniforms.uT = uTime
+    s.uniforms.uCau = uCau
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 wP; uniform float uT;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -56,15 +82,11 @@ function underwater<T extends THREE.Material>(m: T, sway = false): T {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 wP; uniform float uT;
-        float cau(vec2 p){ vec2 i=p; float c=1.;
-          for(int n=0;n<4;n++){ float t=uT*.55*(1.-3.2/float(n+1));
-            i=p+vec2(cos(t-i.x)+sin(t+i.y), sin(t-i.y)+cos(t+i.x));
-            c+=1./length(vec2(p.x/(sin(i.x+t)/.005), p.y/(cos(i.y+t)/.005))); }
-          c/=4.; c=1.17-pow(c,1.4); return pow(abs(c),8.); }`)
+uniform sampler2D uCau;`)
       .replace('#include <opaque_fragment>', `
         float sunk = smoothstep(-46.,2.,wP.y);
         if(sunk>.01){ vec3 wn=inverseTransformDirection(normal,viewMatrix);
-          float ca=min(cau(mod((wP.xz+wP.y*.35)*.75,6.2831)-250.),1.5);
+          float ca=texture2D(uCau,(wP.xz+wP.y*.35)*.75/6.2831).r*1.5;
           outgoingLight+=diffuseColor.rgb*vec3(.55,.85,1.)*ca*smoothstep(-.1,.8,wn.y+.25)*.5*sunk; }
         if(!(dot(outgoingLight,outgoingLight)<1e9)) outgoingLight=vec3(0.);
         #include <opaque_fragment>`)
@@ -250,12 +272,22 @@ export class Kit {
     this.group.add(m)
     return m
   }
-  build() {
-    const lib = materials()
+  /** `cell`: cut long stretches into pieces this many metres long, so that what is out of sight can be left out */
+  build(cell = 0) {
+    const lib = materials(), at = new THREE.Vector3()
     for (const [name, list] of Object.entries(this.parts) as [Mat, THREE.BufferGeometry[]][]) {
-      const mesh = new THREE.Mesh(mergeGeometries(list), lib[name])
-      mesh.castShadow = mesh.receiveShadow = name !== 'glow' && name !== 'lit'
-      this.group.add(mesh)
+      const cells = new Map<number, THREE.BufferGeometry[]>()
+      for (const g of list) {
+        if (cell) { g.computeBoundingBox(); g.boundingBox!.getCenter(at) }
+        const i = cell ? Math.round(at.z / cell) : 0, c = cells.get(i)
+        if (c) c.push(g); else cells.set(i, [g])
+      }
+      for (const some of cells.values()) {
+        const mesh = new THREE.Mesh(mergeGeometries(some), lib[name])
+        mesh.castShadow = mesh.receiveShadow = name !== 'glow' && name !== 'lit'
+        if (cell) { mesh.geometry.computeBoundingSphere(); mesh.userData.murk = true; mesh.matrixAutoUpdate = false }
+        this.group.add(mesh)
+      }
       list.forEach((g) => g.dispose())
     }
     this.parts = {}

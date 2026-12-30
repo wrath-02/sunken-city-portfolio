@@ -9,6 +9,10 @@
       ]
     },
     {
+      "source": "/(models|sounds)/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }]
+    },
+    {
       "source": "/(favicon.ico|favicon-16x16.png|favicon-32x32.png|android-chrome-192x192.png|android-chrome-512x512.png|apple-touch-icon.png|og-image.jpg|site.webmanifest)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }]
     },

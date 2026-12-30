@@ -384,21 +384,21 @@ export function buildMega() {
   const plate = canvasTexture(640, 190, (g, w, h) => {
     g.fillStyle = '#c98f22'; g.fillRect(0, 0, w, h)
     g.fillStyle = '#6b2418'; g.textAlign = 'center'; g.font = `112px ${DISPLAY}`
-    g.fillText('MATSYA-01', w / 2, 132, 590)
+    g.fillText('K-129', w / 2, 132, 590)
     for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(60,34,16,${0.1 + (i % 5) * 0.08})`; g.beginPath(); g.arc((i * 97) % w, (i * 61) % h, 3 + (i % 9), 0, 7); g.fill() }
   })
   mesh(scrap, bend(new THREE.MeshStandardMaterial({ map: plate, roughness: 0.7, side: THREE.DoubleSide })))
 
   /** the real one (deep.ts) takes over the same group, jaws and fog */
-  let real: ((eyes: number) => void) | null = null
-  const become = (body: THREE.Object3D, look: (eyes: number) => void) => {
+  let real: ((eyes: number, stare: number, grin: number, one: number, other: number) => void) | null = null
+  const become = (body: THREE.Object3D, look: (eyes: number, stare: number, grin: number, one: number, other: number) => void) => {
     for (const o of group.children) o.visible = false
     group.add(body)
     real = look
   }
   /** eyes: 0 shut, 1 lit. reach: 0 arms folded under the chin, 1 thrown wide open */
-  const pose = (t: number, eyes: number, reach: number) => {
-    if (real) return real(eyes)
+  const pose = (t: number, eyes: number, reach: number, stare = 0, grin = 0, one = 1, other = 1) => {
+    if (real) return real(eyes, stare, grin, one, other)
     gaze.color.setScalar(eyes * 1.7)
     for (const { shoulder, elbow, phase } of arms) {
       const idle = Math.sin(t * 1.9 + phase)

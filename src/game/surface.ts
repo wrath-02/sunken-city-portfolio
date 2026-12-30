@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { picture } from './warm'
 
 /** What stone and metal look like after a few hundred years on the sea floor.
  *  Shared by everything the city is built from, and by the creatures past the sign. */
@@ -49,17 +50,18 @@ export const TILT = `
 
 
 /* ---- photographed surfaces: flat grey until the pictures arrive ---- */
-const flat = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); t.needsUpdate = true; return t }
+export const flat = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); t.needsUpdate = true; return t }
 export const surfaces = { uMarble: { value: flat() as THREE.Texture }, uPatina: { value: flat() as THREE.Texture }, uCrust: { value: flat() as THREE.Texture } }
 export async function loadSurfaces(renderer: THREE.WebGLRenderer, lite: boolean) {
-  const loader = new THREE.TextureLoader().setPath(lite ? '/models/lite/' : '/models/')
-  await Promise.all(([['uMarble', 'marble'], ['uPatina', 'patina'], ['uCrust', 'crust']] as const).map(async ([u, n]) => {
-    const t = await loader.loadAsync(n + '.webp')
+  const dir = lite ? '/models/lite/' : '/models/'
+  const names = [['uMarble', 'marble'], ['uPatina', 'patina'], ['uCrust', 'crust']] as const, got = await Promise.all(names.map(([, n]) => picture(`${dir}${n}.webp`)))
+  for (const [i, t] of got.entries()) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping
     t.anisotropy = lite ? 2 : 4
     renderer.initTexture(t)
-    surfaces[u].value = t
-  }))
+    surfaces[names[i][0]].value = t
+    await new Promise((r) => setTimeout(r, 20))
+  }
 }
 
 const STONE = `

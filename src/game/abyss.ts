@@ -83,7 +83,7 @@ function bones(k: Kit, z0: number, n: number) {
   }
 }
 
-/** MATSYA-01, bitten in half and left open */
+/** K-129, bitten in half and left open */
 export function firstSub(k: Kit) {
   const S = 1.7, [X, Y, Z] = WRECK
   const hull = new THREE.SplineCurve([[0, -2.1], [0.5, -2.02], [0.92, -1.6], [1.1, -0.9], [1.12, 0.3], [0.95, 1.3], [0.55, 2.1], [0.2, 2.45], [0, 2.5]].map((a) => new THREE.Vector2(a[0], a[1]))).getPoints(48)
@@ -119,7 +119,7 @@ export function firstSub(k: Kit) {
   const plate = canvasTexture(800, 190, (g, w, h) => {
     g.fillStyle = '#a8741f'; g.fillRect(0, 0, w, h)
     g.font = `130px ${DISPLAY}`; g.textAlign = 'center'; g.fillStyle = '#4d1d12'
-    g.fillText('MATSYA-01', w / 2, 142, 760)
+    g.fillText('K-129', w / 2, 142, 760)
     for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(60,30,14,${rnd(0.1, 0.5)})`; g.beginPath(); g.arc(rnd(w), rnd(h), rnd(2, 16), 0, 7); g.fill() }
   })
   // stern: tower, fin and name, its torn mouth turned towards you
@@ -220,7 +220,7 @@ export function abyss(k: Kit, solids: Solid[], lamp: THREE.Material) {
   return ribs
 }
 
-/** Open sea floor behind the pass: a few boulders, and MATSYA-01 a long way in.
+/** Open sea floor behind the pass: a few boulders, and K-129 a long way in.
  *  Returns the simple wreck, which gives way to the real one (deep.ts) once that has loaded. */
 export function plain(k: Kit, solids: Solid[]) {
   const [X, Y, Z] = WRECK, old = new Kit()

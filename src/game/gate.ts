@@ -136,7 +136,7 @@ export function gate(k: Kit, solids: Solid[]) {
     for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; k.geo(shaft(r * 0.11, top - y - 0.6, false), STONE[1], 'stone', x + Math.cos(a) * r * 1.08, (top + y) / 2, z + Math.sin(a) * r * 1.08) }
     for (const t of [0.3, 0.66, 0.97]) k.torus(r * 1.16, r * 0.05, GOLD, x, y + (top - y) * t, z, 'metal', Math.PI / 2, 0, 0, 40)
     dome(k, x, top, z, r, h)
-    solids.push({ x, z, hx: r * 1.1, hz: r * 1.1, top: 30 })
+    solids.push({ x, z, hx: r * 1.1, hz: r * 1.1, top: top + h * 2.6 })
   }
   for (const q of [-1, 1]) dome(k, q * 8.6, 12.2, -1.6, 0.95, 1.5)
   for (const x of [-7.2, 7.2]) solids.push({ x, z: BACK / 2, hx: 2.7, hz: 4.9, top: 30 })
@@ -160,7 +160,7 @@ export function gate(k: Kit, solids: Solid[]) {
   // columns that once held a roof over the stair
   for (const [x, z, h, r, b] of [[-16.4, 15, 25, 1.7, 0], [16.6, 14, 25, 1.7, 0], [-15.6, 3.4, 19, 1.45, 0], [15.8, 2.6, 11, 1.45, 1]]) {
     giant(k, x, z, h, r, !!b)
-    solids.push({ x, z, hx: r * 1.2, hz: r * 1.2, top: 30 })
+    solids.push({ x, z, hx: r * 1.2, hz: r * 1.2, top: b ? 15 : h + 4 })
   }
   // the reef has taken the ground either side of the road
   for (const [x, z, r] of [[8.6, 22.5, 1.3], [11.2, 24.2, 2.2], [14.6, 22.8, 2.6], [7.4, 25.6, 0.8], [-9.4, 23.4, 1.7], [-12.6, 24.6, 2.6], [-7.6, 26, 0.9]]) {

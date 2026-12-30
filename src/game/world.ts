@@ -9,17 +9,22 @@ import { abyss, plain } from './abyss'
 import { BERTH, chest, galleon, perch } from './galleon'
 import { gate } from './gate'
 import { seabedMaterial, shipSolids } from './real'
+import { flat } from './surface'
+import { picture } from './warm'
 
 /** axis-aligned blocker: centre x/z, half extents, top and bottom height */
-export interface Solid { x: number; z: number; hx: number; hz: number; top: number; low?: number }
+/** firm: the sub stops here, and never lifts itself over */
+export interface Solid { x: number; z: number; hx: number; hz: number; top: number; low?: number; firm?: boolean }
 export interface World {
   group: THREE.Group
   solids: Solid[]
   rings: THREE.Object3D[]
   beaconLamp: THREE.MeshBasicMaterial
-  /** the one light still on inside MATSYA-01 */
+  /** the one light still on inside K-129 */
   wreckLamp: THREE.PointLight
-  /** the simple MATSYA-01, until the real one arrives */
+  /** where the lamps of the city hang; the scene has one light, which goes to the nearest */
+  lamps: THREE.PointLight[]
+  /** the simple K-129, until the real one arrives */
   first: THREE.Object3D
   /** the plain ribs, until the real whale arrives */
   ribs: THREE.Object3D
@@ -54,7 +59,7 @@ function avenue(k: Kit, solids: Solid[]) {
       k.cyl(0.4, 0.2, 0.42, BRONZE, 0, 1.12, 0.62, 'metal')
       k.ball(0.28, '#ffd9a0', 0, 1.42, 0.62, 'lit', 1, 0.7, 1)
     })
-    solids.push({ x: x + s * 0.3, z, hx: 1.7, hz: 1.9, top: 6 })
+    solids.push({ x: x + s * 0.3, z, hx: 1.7, hz: 1.9, top: 6, firm: true })
     column(k, s * 11.6, 0, z - 3.4, i % 3 === 1 ? rnd(2, 4) : 7.4, 0.62, i % 3 === 1)
     if (i % 4 < 2) {
       const X = s * 18, y = floorAt(X, z) - 0.4
@@ -92,7 +97,7 @@ function armillary(solids: Solid[]) {
 function wreck(k: Kit, solids: Solid[], models: boolean) {
   if (models) shipSolids(solids)
   else galleon(k, solids)
-  DISCOVERIES.filter((d) => d.kind === 'project').forEach((d, i) => {
+  DISCOVERIES.filter((d) => d.kind === 'project' && !d.hidden).forEach((d, i) => {
     const p = projects.find((q) => q.id === d.ref)!, [x, y, z] = d.at, lean = [0.05, -0.04, 0.03, -0.05][i % 4]
     if (y > -13 && !models) perch(k, x, y - 1.4, z - 1.3)
     k.at(x, y - 1.5, z, d.face, () => k.pose(new THREE.Matrix4().makeRotationZ(lean), () => {
@@ -100,7 +105,7 @@ function wreck(k: Kit, solids: Solid[], models: boolean) {
       k.box(4.9, 1.42, 0.08, '#a67a38', 0, 0.94, 0.09, 'metal', 0.03)
       k.panel(4.7, 1.24, carve(4.7, 1.24, p.title, p.stack.slice(0, 3).join('  ·  ').toUpperCase(), models ? '#c49a50' : '#d9b266', models ? '#1d1207' : '#2b1c0c', 210), 0, 0.94, 0.14, { glow: models ? 0.3 : 0.26 })
     }))
-    solids.push({ x, z: z - 1, hx: 3, hz: 1.6, top: y + 1.6 })
+    solids.push({ x, z: z - 1, hx: 2.5, hz: 1.4, top: y + 1.4 })
   })
   // everything past here keeps the layout it has always had
   reseed(2077401005)
@@ -174,7 +179,7 @@ function temple(k: Kit, solids: Solid[]) {
     k.cyl(0.14, 0.5, 1.4, BRONZE, x, F + 2.1, Z + 5, 'metal')
     k.ball(0.62, '#ffcf8c', x, F + 3.5, Z + 5, 'lit', 1, 0.7, 1)
   }
-  solids.push({ x: 0, z: Z - 6.5, hx: 14.6 + w, hz: 10.6, top: top + 7 })
+  solids.push({ x: 0, z: Z - 6.5, hx: 14.6 + w, hz: 10.6, top: top + 3.6 }, { x: 0, z: Z - 6.5, hx: 8, hz: 10.6, top: top + 5.3 }, { x: 0, z: Z - 6.5, hx: 3.6, hz: 10.6, top: top + 7 })
   for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1, z = -164 - i * 5; if (jobs.length <= TEMPLE_DOORS) column(k, s * rnd(17, 24), floorAt(s * 20, z) - 0.4, z, rnd(2, 7), 0.8, true) }
   if (jobs.length <= TEMPLE_DOORS) fallen(k, -21, floorAt(-20, -186), -186, 0.4, 0.85)
   rotunda(k, -27, floorAt(-27, -200) - 0.5, -200, 4, 6)
@@ -317,15 +322,18 @@ function habitat(k: Kit, group: THREE.Group, solids: Solid[]) {
     tunnel(k, R)
   })
   // his portrait, taken under water; the dry one is in the panel that opens on a scan
-  const photo = new THREE.TextureLoader().load('/anshul-kumar-underwater.jpg')
-  photo.colorSpace = THREE.SRGBColorSpace
-  photo.anisotropy = 8
-  // a little closer in, so the face reads from outside the dome
-  photo.repeat.set(0.78, 0.78)
-  photo.offset.set(0.11, 0.14)
+  const photo = flat()
   k.at(X, Y, Z, 0.35, () => k.at(4.3, 0, 0.3, -0.4, () => {
     k.box(1.98, 2.18, 0.1, BRONZE, 0, 4.5, 0, 'metal', 0.03)
-    k.panel(1.78, 1.977, photo, 0, 4.5, 0.06, { glow: 0.7 })
+    const m = k.panel(1.78, 1.977, photo, 0, 4.5, 0.06, { glow: 0.7 }).material
+    void picture('/anshul-kumar-underwater.jpg').then((t) => {
+      t.colorSpace = THREE.SRGBColorSpace
+      t.anisotropy = 8
+      // a little closer in, so the face reads from outside the dome
+      t.repeat.set(0.78, 0.78)
+      t.offset.set(0.11, 0.14)
+      m.map = m.emissiveMap = t
+    }).catch(() => {})
     k.cyl(0.04, 0.04, 1.4, BRONZE, 0, 2.95, -0.03, 'metal')
     k.cyl(0.4, 0.45, 0.07, BRONZE, 0, 2.29, -0.03, 'metal', 0, 0, 0, 32)
   }))
@@ -338,10 +346,14 @@ function habitat(k: Kit, group: THREE.Group, solids: Solid[]) {
   glass.rotation.y = 0.35
   const lamp = new THREE.PointLight('#ffcf94', 13, 26, 1.2)
   lamp.position.set(X + 0.6, Y + 6.6, Z + 1.5)
-  group.add(glass, lamp)
+  group.add(glass)
+  LAMPS.push(lamp)
   solids.push({ x: X, z: Z, hx: 6.8, hz: 6.8, top: Y + 9.6 }, { x: QUARTERS[0], z: QUARTERS[1], hx: 3.3, hz: 3.3, top: Y + 7.4 }, { x: X - 7.6, z: Z - 2.2, hx: 1.8, hz: 2.4, top: Y + 5.6 })
 }
 
+/** Lights of three places that never see each other. One real light stands in for whichever is nearest:
+ *  every light in the scene is paid for by every pixel. */
+const LAMPS: THREE.PointLight[] = []
 const BIG = 1.55 // the beacon is a landmark: it has to read from across the basin
 function beacon(k: Kit, solids: Solid[]) {
   const [X, Y, Z] = BEACON
@@ -364,7 +376,8 @@ function beacon(k: Kit, solids: Solid[]) {
       g.stroke()
     }), 0, 2.52, 3.72, { rx: -0.12, glow: 0.85 })
   })
-  solids.push({ x: X, z: Z, hx: 5.4, hz: 5.8, top: Y + 21 })
+  // it tapers, so what stops you tapers with it
+  solids.push({ x: X, z: Z, hx: 5.4, hz: 5.8, top: Y + 5 }, { x: X, z: Z, hx: 2.8, hz: 3, top: Y + 8.5 }, { x: X + 1, z: Z + 0.6, hx: 2.6, hz: 2.6, top: Y + 14 }, { x: X, z: Z, hx: 0.7, hz: 0.7, top: Y + 21 })
   // a paved round about it, and lamps that lead in from the canyon
   for (let r = 0; r < 3; r++) {
     const R = 11.6 + r * 2.7, n = 22 + r * 5
@@ -415,7 +428,7 @@ function wild(k: Kit, z0: number, z1: number, deep: number, spread = 1, spots?: 
 }
 
 function sand(lite: boolean) {
-  // 60 in front of the gate, to well past MATSYA-01
+  // 60 in front of the gate, to well past K-129
   const W = 170, H = 1200, g = new THREE.PlaneGeometry(W, H, 144, 1000).rotateX(-Math.PI / 2).translate(0, 0, 60 - H / 2)
   const p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color()
   const shallow = new THREE.Color('#c2c6b8'), low = new THREE.Color('#7f929f'), cliff = new THREE.Color('#5f7480')
@@ -438,9 +451,22 @@ function sand(lite: boolean) {
   return underwaterMaterial(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1 })) }
   // the drawn sand used this many random numbers; the city after it depends on them
   if (!OLD) for (let i = 0; i < 150000; i++) rnd()
-  const m = new THREE.Mesh(g, OLD ? old() : seabedMaterial(lite))
-  m.receiveShadow = true
-  return m
+  // one floor, drawn in strips: only those in view cost anything
+  const mat = OLD ? old() : seabedMaterial(lite), all = g.index!, bed = new THREE.Group(), ROWS = 25, row = 144 * 6
+  for (let r = 0; r < 1000; r += ROWS) {
+    const s = new THREE.BufferGeometry(), box = new THREE.Box3(), v = new THREE.Vector3()
+    for (const k of Object.keys(g.attributes)) s.setAttribute(k, g.attributes[k])
+    s.setIndex(new THREE.BufferAttribute(all.array.slice(r * row, (r + ROWS) * row), 1))
+    for (let i = r * 145; i < (r + ROWS + 1) * 145; i++) box.expandByPoint(v.fromBufferAttribute(p, i))
+    s.boundingBox = box
+    s.boundingSphere = box.getBoundingSphere(new THREE.Sphere())
+    const m = new THREE.Mesh(s, mat)
+    m.receiveShadow = true
+    m.matrixAutoUpdate = false
+    m.userData.murk = true
+    bed.add(m)
+  }
+  return bed
 }
 
 /** Builds zone by zone, yielding between them so the title screen stays alive. */
@@ -448,11 +474,12 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
   reseed(7)
   const group = new THREE.Group(), solids: Solid[] = [], spots: Spot[] = [], wilds: Spot[] = []
   let rings: THREE.Object3D[] = [], first = new THREE.Object3D(), ribs = new THREE.Object3D()
-  const zone = (fn: (k: Kit) => void, built = OLD) => () => { const k = new Kit(); if (!built) k.wild = wilds; fn(k); group.add(k.build()) }
+  const zone = (fn: (k: Kit) => void, built = OLD) => () => { const k = new Kit(); if (!built) k.wild = wilds; fn(k); group.add(k.build(24)) }
   const beaconLamp = new THREE.MeshBasicMaterial({ color: '#ff5a36' })
   const wreckLamp = new THREE.PointLight('#ffb866', 0, 24, 1.3)
   wreckLamp.position.set(WRECK[0] - 0.9, WRECK[1] + 2.2, WRECK[2] + 1.6)
-  group.add(wreckLamp)
+  LAMPS.length = 0
+  LAMPS.push(wreckLamp)
   const steps = [
     () => void group.add(sand(lite)),
     zone((k) => gate(k, solids)),
@@ -483,8 +510,8 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
   // and the light it throws over the basin
   const glow = new THREE.PointLight('#ffb37a', 120, 52, 1.35)
   glow.position.set(BEACON[0] - 3, BEACON[1] + 15, BEACON[2] + 12)
-  group.add(glow)
-  return { group, solids, rings, beaconLamp, wreckLamp, spots, wild: wilds, first, ribs,
+  LAMPS.push(glow)
+  return { group, solids, rings, beaconLamp, wreckLamp, lamps: LAMPS, spots, wild: wilds, first, ribs,
     spare: (ship) => zone((k) => {
       if (ship) wreck(k, [], false)
       for (const s of ship ? spots : wilds) if (s.kind === 'rock') rock(k, s.x, s.y, s.z, s.s, s.tall); else if (s.kind === 'weed') weed(k, s.x, s.y, s.z, s.s); else if (s.kind === 'coral') coral(k, s.x, s.y, s.z, s.s, s.glow)

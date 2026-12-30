@@ -39,9 +39,11 @@ export class Thicket {
     let a = 0, b = 0
     const s = this.spot
     for (let i = 0; i < this.where.length; i++) {
-      const x = s[i * 4] - eye.x, y = s[i * 4 + 1] - eye.y, z = s[i * 4 + 2] - eye.z, r = s[i * 4 + 3], d = Math.hypot(x, y, z) - r * 0.5
-      // out of sight in the murk, or well behind; big ones last longer
-      if (d > this.reach + r * 2 || x * dir.x + y * dir.y + z * dir.z < -r - 9) continue
+      const x = s[i * 4] - eye.x, y = s[i * 4 + 1] - eye.y, z = s[i * 4 + 2] - eye.z, r = s[i * 4 + 3], d = Math.hypot(x, y, z) - r * 0.5, along = x * dir.x + y * dir.y + z * dir.z
+      // out of sight in the murk, behind, or well off to the side; big ones last longer
+      if (d > this.reach + r * 2 || along < -r - 9) continue
+      const wide = Math.max(0, along) * 1.9 + r + 10
+      if (x * x + y * y + z * z - along * along > wide * wide) continue
       const full = d < this.detail + r * 0.8 || !this.far.length, list = full ? this.near : this.far, at = full ? a++ : b++
       for (const m of list) { m.setMatrixAt(at, this.where[i]); m.setColorAt(at, this.tint[i]) }
     }

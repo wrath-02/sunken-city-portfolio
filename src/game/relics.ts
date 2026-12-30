@@ -27,6 +27,8 @@ function carved(p: Part, m: THREE.Matrix4, kind: 'stone' | 'metal', env: THREE.T
     color: new THREE.Color(color).multiplyScalar(bright), vertexColors: !!c, map: keep && uv ? from.map : null, normalMap: uv ? from.normalMap : null, roughness: kind === 'metal' ? 0.42 : 0.9, metalness: kind === 'metal' ? 0.6 : 0, envMap: env, envMapIntensity: kind === 'metal' ? 1.5 : 0.35, side: THREE.DoubleSide,
   })), kind)
   const mesh = new THREE.Mesh(g, mat)
+  g.computeBoundingSphere()
+  mesh.userData.murk = true
   mesh.castShadow = mesh.receiveShadow = true
   return mesh
 }

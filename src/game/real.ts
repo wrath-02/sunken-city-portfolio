@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { uTime, underwaterMaterial, type Spot } from './kit'
-import { NOISE, blotch, loadSurfaces } from './surface'
+import { NOISE, blotch, flat, loadSurfaces } from './surface'
+import { picture, type Warm } from './warm'
 import { Thicket, gardener, sow } from './reef'
 import { gatekeeper, relics, type Get } from './relics'
 import { DISCOVERIES, floorAt } from './layout'
@@ -44,48 +45,57 @@ export function sink(src: THREE.Material, w: Wear, env: THREE.Texture) {
   if (from.map) from.map.anisotropy = 8
   underwaterMaterial(m)
   const wet = m.onBeforeCompile
+  // amounts travel as numbers, so that a hundred different things can share a handful of programs
+  const uWear = { value: new THREE.Vector4(w.silt ?? 0, w.algae ?? 0, w.swim ?? 0, w.half ?? 0) }, bare = w.swim || w.kelp || w.row
   m.onBeforeCompile = (s, r) => {
     wet.call(m, s, r)
     s.uniforms.uN = blotch()
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 oP;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.uWear = uWear
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 oP; uniform vec4 uWear;').replace('#include <begin_vertex>', `#include <begin_vertex>
       oP=position;
       ${w.swim ? `{ float ph=float(gl_InstanceID)*1.713, back=smoothstep(-.42,.5,position.z);
-        transformed.x+=sin(uT*${w.swim.toFixed(1)}*(1.+.25*sin(ph*3.1))-position.z*5.+ph)*back*back*.13; }` : ''}
+        transformed.x+=sin(uT*uWear.z*(1.+.25*sin(ph*3.1))-position.z*5.+ph)*back*back*.13; }` : ''}
       ${w.kelp ? `{ float H=length(vec3(instanceMatrix[1])), k=position.y*position.y; vec3 o=instanceMatrix[3].xyz;
         transformed.x+=(sin(uT*.8+o.x*.3+o.z*.2-position.y*2.6)*.24+.16)*k*H*.55; transformed.z+=cos(uT*.6+o.z*.4-position.y*2.2+position.x*3.)*.16*k*H*.55; }` : ''}
       ${w.row ? `{ float out_=max(0.,abs(position.x)-.17), b=sin(uT*1.5-out_*3.2), fore=smoothstep(-.12,.2,-position.z);
         transformed.y+=b*out_*mix(.35,1.25,fore); transformed.z+=cos(uT*1.5)*out_*.55*fore; }` : ''}`)
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 oP; uniform sampler2D uN;${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 oP; uniform sampler2D uN; uniform vec4 uWear;${NOISE}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         ${w.half ? `{ float row=floor(oP.y/.27), sd=step(0.,oP.z), j=h3(vec3(row,sd*7.,3.));
           float at=${BREAK.toFixed(1)}+(j-.5)*2.6+(texture2D(uN,oP.xy*.09).g-.5)*.35;
-          ${w.cloth ? `if((oP.x-6.8)*${w.half.toFixed(1)}<0.) discard;` : `if((oP.x-at)*${w.half.toFixed(1)}<0.) discard;`}
-          ${w.half > 0 ? 'if(oP.x<6.8&&oP.y>5.6) discard;' : ''}
-          ${w.half < 0 ? `// a hole punched low in her side, planks broken at different lengths
+          ${w.cloth ? 'if((oP.x-6.8)*uWear.w<0.) discard;' : 'if((oP.x-at)*uWear.w<0.) discard;'}
+          if(uWear.w>0.){ if(oP.x<6.8&&oP.y>5.6||oP.y>13.+j) discard; }
+          else { // a hole punched low in her side, planks broken at different lengths
           if(length(vec2((oP.x+4.6)/3.1+(j-.5)*.55,(oP.y-1.1)/1.5))<1.&&oP.z>1.&&oP.y<3.2) discard;
-          if(oP.y>17.5+j*1.2+(texture2D(uN,oP.xz*.05).g-.5)&&oP.x>-6.) discard;` : 'if(oP.y>13.+j) discard;'} }` : ''}`)
+          if(oP.y>17.5+j*1.2+(texture2D(uN,oP.xz*.05).g-.5)&&oP.x>-6.) discard; } }` : ''}`)
       .replace('#include <color_fragment>', w.kelp ? `#include <color_fragment>
         diffuseColor.rgb*=mix(.35,1.25,oP.y)*(.82+.3*texture2D(uN,oP.xy*.6).g);` : w.glow ? 'vec3 vGlow=vColor; diffuseColor.rgb*=mix(vec3(.5),vColor,.35)*.6;' : w.scan ? '#ifdef USE_COLOR\ndiffuseColor.rgb*=vColor*vColor;\n#endif' : '#include <color_fragment>')
       .replace('#include <opaque_fragment>', w.glow ? `{ vec2 q=oP.xz*7.+oP.y*vec2(5.,6.); float dots=smoothstep(.66,.8,texture2D(uN,q*.13).b*.6+texture2D(uN,q*.31).b*.4), up=smoothstep(.25,.95,oP.y);
           outgoingLight+=vGlow*(dots*.85+.05)*up*(.7+.3*sin(uT*.9+wP.x*.7+wP.z*.5)); }
           #include <opaque_fragment>` : '#include <opaque_fragment>')
       .replace('#include <opaque_fragment>', w.swim ? 'outgoingLight=min(outgoingLight,diffuseColor.rgb*1.5+.04);\n#include <opaque_fragment>' : '#include <opaque_fragment>')
-      .replace('#include <normal_fragment_maps>', !w.silt && !w.algae ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
+      .replace('#include <normal_fragment_maps>', bare ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
         { vec3 up=inverseTransformDirection(normal,viewMatrix), q=texture2D(uN,wP.xz*.056+wP.y*vec2(.041,.05)).rgb; float a=q.r, b=q.g, c=q.b;
-          float g=smoothstep(.38,.78,a*.6+b*.4)*${(w.algae ?? 0).toFixed(2)};
+          float g=smoothstep(.38,.78,a*.6+b*.4)*uWear.y;
           diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.5,.78,.5)+vec3(.012,.03,.016)*c,g);
-          float d=smoothstep(.42,.95,up.y+(b-.5)*.7+(c-.5)*.35)*${(w.silt ?? 0).toFixed(2)};
+          float d=smoothstep(.42,.95,up.y+(b-.5)*.7+(c-.5)*.35)*uWear.x;
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.33,.33,.27)*(.75+c*.4),d); }`)
   }
-  m.customProgramCacheKey = () => 'real' + JSON.stringify(w)
+  m.customProgramCacheKey = () => 'real' + [w.half ? 'half' : '', w.cloth, w.scan, w.glow, w.swim ? 'swim' : '', w.row, w.kelp].join()
   return m
 }
 
+/** the pictures of the seabed, as they arrive */
+export const ground: Promise<THREE.Texture | null>[] = []
 /** Real sand, rubble and cliff over the whole seabed, laid by world position so nothing stretches. */
 export function seabedMaterial(lite: boolean) {
-  const load = new THREE.TextureLoader(), dir = lite ? '/models/lite/' : '/models/'
-  const tex = (n: string) => { const t = load.load(`${dir}${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (n.endsWith('d')) t.colorSpace = THREE.SRGBColorSpace; return { value: t } }
+  const dir = lite ? '/models/lite/' : '/models/'
+  const tex = (n: string) => {
+    const u = { value: flat() as THREE.Texture }
+    ground.push(picture(`${dir}${n}.webp`).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (n.endsWith('d')) t.colorSpace = THREE.SRGBColorSpace; return (u.value = t) }).catch(() => null))
+    return u
+  }
   const maps = { sD: tex('sand-d'), sN: tex('sand-n'), rD: tex('rubble-d'), rN: tex('rubble-n'), cD: tex('cliff-d'), cN: tex('cliff-n') }
   const m = underwaterMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })), wet = m.onBeforeCompile
   m.onBeforeCompile = (s, r) => {
@@ -123,7 +133,7 @@ const HALF = { aft: root.clone().multiply(pose(0, 0, 0, 0.2, 0, -0.04)), fore: r
 
 export function shipSolids(solids: Solid[]) {
   const put = (m: THREE.Matrix4, x: number, r: number, top: number) => { const p = new THREE.Vector3(x, 0, 0).applyMatrix4(m); solids.push({ x: p.x, z: p.z, hx: r, hz: r, top: SHIP.y + top * SHIP.size }) }
-  for (let x = -12; x <= 1; x += 3.2) put(HALF.aft, x, 4.6, x < -8 ? 9.5 : x < -4 ? 7.6 : 5.4)
+  for (let x = -8.8; x <= 1; x += 3.2) put(HALF.aft, x, 4.6, x < -8 ? 9.5 : x < -4 ? 7.6 : 5.4)
   for (let x = 6; x <= 15; x += 3.2) put(HALF.fore, x, x > 12 ? 2.4 : 4.4, 6.6)
   for (const [m, x, h] of [[HALF.aft, -10, 16], [HALF.aft, -2.2, 17], [HALF.fore, 8.6, 13]] as const) for (let y = 7; y < h; y += 3) { const p = new THREE.Vector3(x, y, 0).applyMatrix4(m); solids.push({ x: p.x, z: p.z, hx: 0.6, hz: 0.6, top: p.y + 2.2, low: p.y - 2.2 }) }
 }
@@ -154,7 +164,8 @@ function blades(many = 13, SEG = 12) {
 }
 
 /** The submarine has been down here for years: chipped enamel, rust under the seams, and water to reflect. */
-export function weather(sub: THREE.Object3D, env: THREE.Texture) {
+export async function weather(sub: THREE.Object3D, env: THREE.Texture, warm: Warm) {
+  const fitting = new THREE.Group(), change: [THREE.Mesh, THREE.Material][] = []
   sub.traverse((o) => {
     const mesh = o as THREE.Mesh, old = mesh.material as THREE.MeshPhysicalMaterial
     if (!mesh.isMesh || !old.isMeshStandardMaterial || old.emissiveIntensity > 1 || mesh.name === 'glass') return
@@ -179,8 +190,13 @@ export function weather(sub: THREE.Object3D, env: THREE.Texture) {
             roughnessFactor=mix(roughnessFactor+a*.16,.85,max(rust*.8,chip));` : 'diffuseColor.rgb*=.7+.45*b; roughnessFactor=clamp(roughnessFactor+(a-.5)*.4,.15,1.);'} }`)
     }
     m.customProgramCacheKey = () => `worn${paint}`
-    mesh.material = m
+    change.push([mesh, m])
+    const trial = mesh.clone(false)
+    trial.material = m
+    fitting.add(trial)
   })
+  await warm(fitting)
+  for (const [mesh, m] of change) mesh.material = m
 }
 
 /* ------------------------------------------------------------- the rest --- */
@@ -195,7 +211,21 @@ const LIVING = ['#d8955a', '#a883c4', '#dd8791', '#b0b568', '#e2a062', '#cdbf9a'
 export interface Real { parts: Get; group: THREE.Group; fish: Fish; env: THREE.Texture; lib: Record<string, Part[]>; update(t: number, dt: number, cam: THREE.Vector3, sub: THREE.Vector3): void }
 export type Fish = Record<'tang' | 'angel' | 'snapper' | 'clown' | 'sardine' | 'tuna', { geo: THREE.BufferGeometry; mat: THREE.Material }>
 
-export async function loadReal(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera, spots: Spot[], wild: Spot[], solids: Solid[], lite: boolean, alive: () => boolean, env: THREE.Texture, onFish: (f: Fish) => void, onReef: (tend: (cam: THREE.Camera) => void) => void): Promise<Real | null> {
+/** Start on the downloads while the city is still being built. The loaders find them in the browser's cache. */
+export function fetchAhead(lite: boolean) {
+  const dir = lite ? '/models/lite/' : '/models/'
+  const glb = ['tang', 'angel', 'snapper', 'clown', 'sardine', 'tuna', 'stone', 'far', 'slate', ...CORALS.map((c) => c[0]), 'cliffA', 'capital', 'poseidon', 'ship', 'chest', 'cannon', 'barrel', 'crate', 'lantern', 'conch', 'clam', 'star', 'log', 'reef', 'reefB', 'sprig', 'sponge', 'turtle', 'sharkA', 'colossus', 'lion', 'frieze', 'amphora', 'seafan', 'brittle', 'mega', 'tooth', 'toothlow', 'eel', 'bones', 'crab', 'isopod', 'ray']
+  const queue = [...['marble', 'patina', 'crust'].map((n) => n + '.webp'), ...glb.map((n) => n + '.glb'), 'hide.webp', 'rust.webp']
+  const next = async (): Promise<void> => {
+    const n = queue.shift()
+    if (!n) return
+    await fetch(dir + n).then((r) => r.blob()).catch(() => {})
+    return next()
+  }
+  for (let i = 0; i < 5; i++) void next()
+}
+
+export async function loadReal(renderer: THREE.WebGLRenderer, warm: Warm, scene: THREE.Scene, cam: THREE.Camera, spots: Spot[], wild: Spot[], solids: Solid[], lite: boolean, alive: () => boolean, env: THREE.Texture, onFish: (f: Fish) => void, onReef: (tend: (cam: THREE.Camera) => void) => void): Promise<Real | null> {
   const loader = new GLTFLoader().setPath(lite ? '/models/lite/' : '/models/').setMeshoptDecoder(MeshoptDecoder)
   let seed = 4711
   const rnd = (a: number, b: number) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (b - a) }
@@ -300,7 +330,7 @@ export async function loadReal(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   tend(cam, true)
   const god = await gatekeeper(parts, env)
   reef.add(god)
-  await renderer.compileAsync(reef, cam, scene)
+  await warm(reef)
   if (!alive()) return null
   scene.add(reef)
   onReef(tend)
@@ -340,11 +370,11 @@ export async function loadReal(renderer: THREE.WebGLRenderer, scene: THREE.Scene
     if (h.y < floorAt(h.x, h.z) + 0.1) continue
     if (i % 7 === 3) stars.push(new THREE.Matrix4().compose(h, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n), new THREE.Vector3().setScalar(rnd(0.5, 0.9))))
     else grow([h.x, h.y, h.z], rnd(0.45, 1.05), n)
-    if (i % 12 === 11) await breathe()
+    if (i % 3 === 2) await breathe()
   }
 
   /* ---- chests ---- */
-  const chests = DISCOVERIES.filter((d) => d.kind === 'project'), lidPart = lib.chest.filter((p) => /lid/.test(p.name)), bodyPart = lib.chest.filter((p) => !/lid/.test(p.name))
+  const chests = DISCOVERIES.filter((d) => d.kind === 'project' && !d.hidden), lidPart = lib.chest.filter((p) => /lid/.test(p.name)), bodyPart = lib.chest.filter((p) => !/lid/.test(p.name))
   const W = 6, OPEN = [0.62, 0, 0.5, 0], LEAN = [0.05, -0.04, 0.03, -0.05]
   const box = new THREE.Box3(), bodyBox = new THREE.Box3()
   for (const p of lidPart) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox!) }
@@ -447,14 +477,14 @@ export async function loadReal(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   for (const g of [group, patrol]) g.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m) for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) pictures.add(t) })
   for (const t of pictures) { renderer.initTexture(t); await breathe() }
   group.visible = true
-  await renderer.compileAsync(group, cam, scene)
-  await renderer.compileAsync(patrol, cam, scene)
+  await warm(group)
+  await warm(patrol)
   if (!alive()) return null
   scene.add(group, patrol)
   // last, the carved things, and the gardens further down
   void relics(parts, env, lite, solids).then(async ({ still, thick }) => {
     for (const t of thick) { t.seal(); thickets.push(t); still.add(t.group) }
-    await renderer.compileAsync(still, cam, scene)
+    await warm(still)
     if (!alive()) return
     scene.add(still)
     tend(cam, true)
@@ -477,8 +507,9 @@ export async function loadReal(renderer: THREE.WebGLRenderer, scene: THREE.Scene
         s.g.rotation.set(-(next.y - P.y) * 0.25, Math.atan2(next.x - P.x, next.z - P.z), -Math.sign(w) * 0.16, 'YXZ')
         s.mix.update(dt * 0.62)
       }
-      group.visible = eye.z < -22 && eye.z > -235
+      group.visible = eye.z < -22 && eye.z > -220
       if (!group.visible) return
+      ball.visible = tuna.visible = eye.z > -190
       {
         const a = -t * 0.075 + 1.2
         const tour = (q: number, out: THREE.Vector3) => out.set(-2 + Math.cos(q) * 13, -9.2 + Math.sin(q * 3) * 1.1, -101 + Math.sin(q) * 5)
