@@ -22,7 +22,7 @@ const education = {
 
 const achievements = [
   'Amazon ML Summer School 2025 — selected nationwide',
-  'LeetCode 1729 · 650+ problems solved · top 11% globally',
+  'LeetCode 1877 · 650+ problems solved · top 5.44% globally',
 ]
 
 const SKILL_GROUPS: { key: string; label: string }[] = [
@@ -122,7 +122,7 @@ export default function Recruiter() {
         {/* ---- Summary ---- */}
         <Section title="Summary">
           <p className="resume-summary">
-            Full Stack Developer building end-to-end — from React and React Native interfaces down to
+            Software Development Engineer building end-to-end — from React and React Native interfaces down to
             Node and Flask services, REST APIs, and the databases behind them. Strong CS fundamentals,
             equally at home on the front and the back.
           </p>

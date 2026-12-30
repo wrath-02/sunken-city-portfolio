@@ -1,30 +1,33 @@
 import type { RefObject } from 'react'
 import { profile } from '../data/profile'
 import type { Engine } from '../game/engine'
-import { COUNTED, ZONES, byId } from '../game/layout'
+import { COUNTED, TREASURE, ZONES, byId } from '../game/layout'
 import { setSound, startSound } from '../game/sound'
 import { useGame } from '../game/store'
 import { breakUp, vesselName } from '../game/radio'
 import Entry from './Entry'
+import { Coach, Others, Steer } from './Keys'
 import Logbook from './Logbook'
 import Touch from './Touch'
 
 interface Props { engine: Engine | null; ping: RefObject<HTMLDivElement>; gauge: RefObject<HTMLDivElement> }
 
 export default function Hud({ engine, ping, gauge }: Props) {
-  const phase = useGame((s) => s.phase), signal = useGame((s) => s.signal)
+  const phase = useGame((s) => s.phase), signal = useGame((s) => s.signal), film = useGame((s) => s.film), awe = useGame((s) => s.awe)
   const playing = phase === 'play' && engine
   return (
-    <div className={`hud ${playing ? 'playing' : ''} ${signal === 'ok' ? '' : 'lost'}`}>
+    <div className={`hud ${playing ? 'playing' : ''} ${signal === 'ok' || signal === 'weak' ? '' : 'lost'} ${film ? 'film' : ''} ${awe ? 'awe' : ''}`}>
       <Header engine={engine} />
       {!playing && <Title engine={engine} />}
       {playing && (
         <>
           <Ping refEl={ping} />
           <Gauge refEl={gauge} />
-          <div className="nosignal" role="status">{signal !== 'ok' && 'No signal'}</div>
+          <div className="nosignal" role="status">{signal === 'weak' ? 'Signal weak' : signal !== 'ok' && 'No signal'}</div>
           <Swallowed />
+          <Film engine={engine} />
           <Radio />
+          <Coach />
           <Prompt engine={engine} />
           <Touch engine={engine} />
           <Logbook engine={engine} />
@@ -72,11 +75,10 @@ function Header({ engine }: { engine: Engine | null }) {
 
 function Title({ engine }: { engine: Engine | null }) {
   const { phase, progress, touch } = useGame()
-  const begin = (tour: boolean) => {
+  const begin = () => {
     if (!engine) return
     if (useGame.getState().sound) startSound()
     engine.start()
-    if (tour) engine.tour()
   }
   if (phase === 'failed')
     return (
@@ -89,23 +91,22 @@ function Title({ engine }: { engine: Engine | null }) {
   return (
     <section className="title">
       <h1>{profile.name}</h1>
-      <p>I’m a full stack developer. My skills, projects and work history are lying around a sunken city. Take the submarine down and find them.</p>
+      <p>I’m a software development engineer. My skills, projects and work history are lying around a lost city. Take the submarine down and find them.</p>
       <div className="row">
-        <button className="key yellow big" disabled={!engine} onClick={() => begin(false)}>
+        {!touch && <Steer />}
+        <button className="key yellow big" disabled={!engine} onClick={begin}>
           {engine ? 'Start the dive' : `Filling the tanks ${Math.round(progress * 100)}%`}
         </button>
-        <button className="key big" disabled={!engine} onClick={() => begin(true)}>Drive me around</button>
+        {!touch && <Others />}
       </div>
-      <p className="help">
-        {touch ? 'Left thumb steers. Drag anywhere else to look around.' : <><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> steer <kbd>Space</kbd> up <kbd>C</kbd> down <kbd>E</kbd> scan</>}
-      </p>
+      {touch && <p className="help">Left thumb steers. Drag anywhere else to look around.</p>}
     </section>
   )
 }
 
 function Ping({ refEl }: { refEl: RefObject<HTMLDivElement> }) {
-  const zone = useGame((s) => s.zone), signal = useGame((s) => s.signal)
-  const next = ZONES[ZONES.findIndex((z) => z.id === zone) + 1]
+  const aim = useGame((s) => s.aim), signal = useGame((s) => s.signal)
+  const next = ZONES.find((z) => z.id === aim)
   if (signal !== 'ok')
     return (
       <div className="ping" ref={refEl} data-zone={signal === 'call' ? 'wreck' : ''} aria-hidden>
@@ -131,19 +132,33 @@ function Gauge({ refEl }: { refEl: RefObject<HTMLDivElement> }) {
         ))}
         <path data-needle d="M57.6 66L59.2 20H60.8L62.4 66Z" fill="#f0ad22" transform="rotate(-130 60 60)" />
         <circle cx="60" cy="60" r="6" fill="#c08a3e" />
-        <text x="60" y="90" data-depth>36 m</text>
+        <text x="60" y="90" data-depth>136 m</text>
       </svg>
     </div>
   )
 }
 
-/** Captions for whoever has the radio: VEX, or ZYREX once he takes it. */
+/** The last chest comes up: black bars, a caption and a title over the running game. */
+function Film({ engine }: { engine: Engine }) {
+  const { film, line } = useGame()
+  if (!film) return null
+  return (
+    <div className={`reel ${film === 1 ? 'black' : ''}`} role="dialog" aria-label="A new chest comes up beside the shipwreck">
+      <div className="veil" />
+      <div className="name">{film === 3 && <><b>Sunken City</b><span>The last project is the one you are in</span></>}</div>
+      <p aria-live="polite">{film === 2 && line && <span key={line}><b>VEX</b> {line}</span>}</p>
+      <button onClick={() => engine.skip()}>Skip</button>
+    </div>
+  )
+}
+
+/** Captions for VEX, the onboard computer. */
 function Radio() {
   const line = useGame((s) => s.line), signal = useGame((s) => s.signal)
-  const busy = useGame((s) => (s.open !== null && s.line?.who !== 'ZYREX') || s.logbook)
+  const busy = useGame((s) => s.open !== null || s.logbook)
   return (
     <div className="vex" aria-live="polite">
-      {line && !busy && <p key={line.text} className={line.who === 'ZYREX' ? 'red' : ''}><b>{line.who}</b>{line.who === 'VEX' && signal !== 'ok' ? <><span aria-hidden>{breakUp(line.text)}</span><span className="unseen">{line.text}</span></> : line.text}</p>}
+      {line && !busy && <p key={line}><b>VEX</b>{signal === 'lost' || signal === 'call' ? <><span aria-hidden>{breakUp(line)}</span><span className="unseen">{line}</span></> : line}</p>}
     </div>
   )
 }
@@ -159,13 +174,19 @@ function Swallowed() {
 }
 
 function Prompt({ engine }: { engine: Engine }) {
-  const { near, scanning, open, logbook, autopilot, touring, touch, fate } = useGame()
+  const { near, scanning, open, logbook, autopilot, touch, fate, invite } = useGame()
   if (open || logbook || fate !== 'free') return null
   if (scanning) return <div className="prompt" role="status">Scanning {scanning === 'secret:zyrex' ? '…' : byId(scanning)?.title}</div>
-  if (autopilot || touring)
+  if (autopilot)
     return (
       <button className="prompt" onClick={() => engine.cancel()}>
-        {!touch && <kbd>Esc</kbd>}{touring ? 'Stop the tour and steer' : 'Autopilot on. Take the wheel'}
+        {!touch && <kbd>Esc</kbd>}Autopilot on. Take the wheel
+      </button>
+    )
+  if (invite)
+    return (
+      <button className="prompt hot" onClick={() => engine.visit(TREASURE.id)}>
+        {!touch && <kbd>E</kbd>}Go to the new chest
       </button>
     )
   const d = byId(near)

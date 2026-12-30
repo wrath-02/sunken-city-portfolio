@@ -42,6 +42,6 @@ export const about = {
   summary:
     'I build end-to-end — from React and React Native interfaces down to Node and Flask services, REST APIs, and the databases behind them. Equally at home on the front and the back, with strong CS fundamentals.',
   education: ['B.Tech, Computer Science — G.L Bajaj ITM', 'Greater Noida · 2022–2026'],
-  achievements: ['Amazon ML Summer School 2025 — selected nationwide', 'LeetCode 1729 · 650+ solved · top 11% globally'],
+  achievements: ['Amazon ML Summer School 2025 — selected nationwide', 'LeetCode 1877 · 650+ solved · top 5.44% globally'],
   interests: ['DSA', 'WebSockets', 'real-time systems', 'ML', 'WebGL'],
 }

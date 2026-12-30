@@ -4,7 +4,7 @@ import { useGame } from '../game/store'
 
 /** Everything in the city as a plain list. Any line takes you straight there. */
 export default function Logbook({ engine }: { engine: Engine }) {
-  const { logbook, found, set } = useGame()
+  const { logbook, found, revealed, set } = useGame()
   if (!logbook) return null
   return (
     <aside className="entry book" role="dialog" aria-label="Logbook">
@@ -16,7 +16,7 @@ export default function Logbook({ engine }: { engine: Engine }) {
           <section key={z.id}>
             <h3>{z.holds}</h3>
             <ul>
-              {DISCOVERIES.filter((d) => d.zone === z.id && ((d.kind !== 'secret' && d.kind !== 'wreck') || found.includes(d.id))).map((d) => (
+              {DISCOVERIES.filter((d) => d.zone === z.id && (!d.hidden || revealed) && ((d.kind !== 'secret' && d.kind !== 'wreck') || found.includes(d.id))).map((d) => (
                 <li key={d.id}>
                   <button disabled={d.kind === 'secret' || d.kind === 'wreck'} onClick={() => engine.visit(d.id)}>
                     <i className={found.includes(d.id) ? 'on' : ''} aria-label={found.includes(d.id) ? 'Scanned' : 'Not scanned yet'} role="img" />
@@ -27,6 +27,7 @@ export default function Logbook({ engine }: { engine: Engine }) {
             </ul>
           </section>
         ))}
+        <p><a href="/models/CREDITS.md" target="_blank" rel="noreferrer">Who made the ship, the reef and the fish</a></p>
       </div>
     </aside>
   )

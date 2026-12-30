@@ -2,30 +2,32 @@
 
 **A developer portfolio at the bottom of the sea.** You pilot a small yellow submarine through a sunken marble city, and find my skills, projects and work history lying around in it.
 
-![The city gate with the submarine MATSYA-02 waiting in front of it](docs/screenshots/start.jpg)
+![The city gate with the submarine K-130 waiting in front of it](docs/screenshots/start.jpg)
 
 ## What's down there
 
 | | |
 | --- | --- |
-| ![Avenue of stone tablets](docs/screenshots/skills.jpg) | ![Cargo ship and its containers](docs/screenshots/projects.jpg) |
-| **Avenue of tablets.** One skill carved on each stone. | **The shipwreck.** Every container holds a project. |
+| ![Avenue of stone tablets](docs/screenshots/skills.jpg) | ![Sunken galleon and its treasure chests](docs/screenshots/projects.jpg) |
+| **Avenue of tablets.** One skill carved on each stone. | **The shipwreck.** Every treasure chest holds a project. |
 | ![Temple with bronze doors](docs/screenshots/experience.jpg) | ![Lit glass habitat](docs/screenshots/about.jpg) |
 | **The temple.** One bronze door for each job. | **The habitat.** Who I am. The power is still on. |
 | ![Beacon in the dark](docs/screenshots/beacon.jpg) | ![Broken notice at the edge of the map](docs/screenshots/no-signal.jpg) |
-| **The beacon.** It still transmits, so you can send me a message. | **Past the beacon.** There is no signal past this depth. VEX, your onboard computer, would like you to turn around. |
+| **The beacon.** It still transmits, so you can send me a message. | **Past the last line.** Nobody has explored out here, and there is no signal. VEX, your onboard computer, would like you to turn around. |
 
 ## Controls
 
 | Key | Action |
 | --- | --- |
 | `W` `A` `S` `D` | Steer |
-| `Space` / `C` | Up / down |
+| `Space` / `Q` | Up / down |
 | `E` | Scan |
 | `L` | Logbook |
 | `Esc` | Close |
 
-Drag to look around. On a phone, the left thumb steers. You can also press **Drive me around** for a guided tour, or jump to any place from the menu.
+Drag to look around. On a phone, the left thumb steers. You can also jump to any place from the menu.
+
+Scan everything in the logbook and something comes up beside the shipwreck.
 
 <img src="docs/screenshots/phone.jpg" width="240" alt="The game on a phone, with a thumb stick and up and down buttons">
 
@@ -49,7 +51,11 @@ The contact form uses [Web3Forms](https://web3forms.com). Copy `.env.example` to
 - **React 18, TypeScript and Vite** for the app and the interface.
 - **three.js**, used directly, for the world. The title screen appears first and the 3D code loads behind it.
 - **Zustand** for the state shared between the game and the interface.
-- **No 3D model files.** The city, the submarine and everything alive are generated in code. Signs and carvings are painted onto canvases.
+- **Built in code:** the city, the submarine, the jellyfish and the two giants at the gate. Signs and carvings are painted onto canvases.
+- **Real surfaces and scans.** Marble, bronze and paint wear by shader, from photographed surfaces: verdigris in the hollows, streaks down the walls, shells in patches. The ship, stones, corals, fish, temple lions, frieze, capitals and fallen colossus are 3D scans and artist-made models, simplified, swapped for lighter copies at a distance, and loaded in the background (about 25 MB, 10 MB on phones). Add `?old` to the address to see the city without them. Thank you to [everyone who made them](public/models/CREDITS.md).
+- **Real animals past the last line.** The megalodon is a sculpted great white with rows of a real, scanned megalodon tooth; the unknown creature is a real fish, the warasubo eel goby, bent along its own trail; K-129 is this game's own submarine, crushed and rusted by code, under one of those teeth. The whale skeleton, spider crab, giant isopod and stingrays are scans too.
+- **Real sound.** Down to the habitat you hear only the submarine. After it come NOAA's underwater recordings: whales slowed down until they sound far too big, and breaking ice. The megalodon is a seal, a pilot whale and a humpback, slowed down. Each has a synthesised stand-in if it cannot load. [Sources](public/sounds/CREDITS.md).
+- **No pauses.** Every material, shape and texture is drawn once out of sight before it is needed, so nothing compiles mid-dive. Scenery is cut into strips and left out once it is behind you or lost in the murk. The game paces itself to the screen, and only simplifies the picture if the machine cannot keep up.
 - **Custom shaders** for the light on the seabed, the swaying weeds and the swimming animals, with ambient occlusion from [N8AO](https://github.com/N8python/n8ao).
 - **It adapts to the machine.** Picture quality steps down by itself if frames are slow, and reduced-motion settings are respected.
 
@@ -60,11 +66,14 @@ src/
     engine.ts    Main loop, submarine, camera, autopilot
     layout.ts    Where everything is, worked out from the data
     world.ts     The city
-    parts.ts     The submarine and other props
+    sub.ts       The submarine
+    parts.ts     Columns, tablets and other props
     kit.ts       Building blocks and painted textures
     life.ts      Fish, jellyfish and other residents
     radio.ts     What VEX says
-    sound.ts     Sound effects, made in the browser
+    sound.ts     What you hear, and when
+    surface.ts   How stone, metal and paint age
+    real.ts, reef.ts, relics.ts, deep.ts    Scanned models, and where they go
     store.ts     Shared state
     abyss.ts, aliens.ts, mega.ts    Better found by diving
   hud/         Menus, panels, logbook, contact form, touch controls
@@ -73,7 +82,7 @@ src/
 
 ## Changing the content
 
-Edit the files in `src/data/`. The city makes room by itself: a new skill gets a tablet, a new project gets a container, and a new job gets a door. There is space for about 20 skills, 8 projects and 7 jobs. New jobs go at the top of the list.
+Edit the files in `src/data/`. The city makes room by itself: a new skill gets a tablet, a new project gets a treasure chest, and a new job gets a door. There is space for about 20 skills, 7 projects and 7 jobs. New jobs go at the top of the list.
 
 ## Before this
 

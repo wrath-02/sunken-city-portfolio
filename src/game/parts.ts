@@ -43,7 +43,7 @@ export const carve = (w: number, h: number, title: string, sub = '', bg = '#cfcb
   })
 
 /** fluted shaft with a slight belly, optionally snapped off at the top */
-function shaft(r: number, h: number, broken: boolean) {
+export function shaft(r: number, h: number, broken: boolean) {
   const g = new THREE.CylinderGeometry(r * 0.84, r, h, 80, 10), p = g.attributes.position, o = rnd(9)
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = Math.hypot(x, z)
@@ -61,6 +61,7 @@ export function column(k: Kit, x: number, y: number, z: number, h: number, r = 0
   k.torus(r * 1.08, r * 0.2, c, x, y + 0.5, z, 'stone', Math.PI / 2, 0, 0, 32)
   k.geo(shaft(r, h, broken), c, 'stone', x, y + 0.5 + h / 2, z, 0, rnd(6))
   if (broken) return
+  k.wild?.push({ kind: 'capital', x, y: y + 0.65 + h + r * 0.7, z, s: r })
   k.cyl(r * 1.35, r * 0.86, r * 0.8, c, x, y + 0.5 + h + r * 0.3, z, 'stone', 0, 0, 0, 32)
   for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) k.torus(r * 0.3, r * 0.13, c, x + dx * r * 0.95, y + 0.5 + h + r * 0.45, z + dz * r * 0.95, 'stone', 0, (Math.PI / 4) * dx * dz, 0, 16)
   k.box(r * 2.8, 0.3, r * 2.8, MARBLE[1], x, y + 0.65 + h + r * 0.7, z, 'stone', 0.05)
@@ -104,6 +105,11 @@ function rooted(g: THREE.BufferGeometry, base: number) {
   return g
 }
 export function weed(k: Kit, x: number, y: number, z: number, h: number, col = ['#6f8a35', '#8a9a3c', '#4f7038']) {
+  if (k.wild) { // noted for the real ones; the randomness moves on exactly as if it had been built
+    k.wild.push({ kind: 'weed', x, y, z, s: h })
+    for (let j = 0; j < 5; j++) { rnd(); rnd(); const n = Math.round(6 + h * rnd(0.6, 1) * 1.5); for (let i = 1; i < n; i++) for (let q = 0; q < 5; q++) rnd() }
+    return
+  }
   for (let j = 0; j < 5; j++) {
     const a = rnd(6.3), d = rnd(0.4), H = h * rnd(0.6, 1)
     const pts = [...Array(6)].map((_, i) => new THREE.Vector3(Math.cos(a) * d + (Math.sin(i * 1.1 + a) * 0.16 * i) / 2, (H * i) / 5, Math.sin(a) * d + Math.cos(i + a) * 0.1 * i))
@@ -117,7 +123,10 @@ export function weed(k: Kit, x: number, y: number, z: number, h: number, col = [
     }
   }
 }
+/** takes calls and builds nothing */
+const nobody = Object.fromEntries(['geo', 'tube', 'cyl', 'ball'].map((n) => [n, () => nobody])) as unknown as Kit
 export function coral(k: Kit, x: number, y: number, z: number, s: number, glow?: string) {
+  if (k.wild) { k.wild.push({ kind: 'coral', x, y, z, s, glow }); k = nobody }
   const c = glow ? '#27424a' : pick(CORAL), t = rnd()
   if (t < 0.45) {
     const branch = (p: number[], d: number[], l: number, r: number, n: number) => {
@@ -147,6 +156,7 @@ const pebble = (() => {
   return m.setAttribute('uv', new THREE.BufferAttribute(uv, 2)) as THREE.BufferGeometry
 })()
 export function rock(k: Kit, x: number, y: number, z: number, s: number, tall = 0.7) {
+  if (k.wild) { k.wild.push({ kind: 'rock', x, y, z, s, tall }); for (let i = 0; i < 3; i++) rnd(); return }
   const g = pebble.clone(), p = g.attributes.position, o = rnd(9)
   for (let i = 0; i < p.count; i++) {
     const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i)
@@ -158,10 +168,10 @@ export function rock(k: Kit, x: number, y: number, z: number, s: number, tall = 
 }
 
 /* ------------------------------------------------------------- the sub --- */
-export function buildSub(name: string) {
-  const sub = new THREE.Group(), k = new Kit()
+/** hull, tower, fins and fittings. K-129 is the same boat, with its name further aft. */
+export function subBody(k: Kit, plate: THREE.Texture, plateAt = -0.2, fine = 48) {
   const hull = [[0, -2.1], [0.5, -2.02], [0.92, -1.6], [1.1, -0.9], [1.12, 0.3], [0.95, 1.3], [0.55, 2.1], [0.2, 2.45], [0, 2.5]].map((a) => new THREE.Vector2(a[0], a[1]))
-  k.geo(new THREE.LatheGeometry(new THREE.SplineCurve(hull).getPoints(40).map((v) => new THREE.Vector2(Math.max(0, v.x), v.y)), 48), YELLOW, 'paint', 0, 0, 0, Math.PI / 2)
+  k.geo(new THREE.LatheGeometry(new THREE.SplineCurve(hull).getPoints(fine === 48 ? 40 : fine).map((v) => new THREE.Vector2(Math.max(0, v.x), v.y)), fine), YELLOW, 'paint', 0, 0, 0, Math.PI / 2)
   for (const z of [-0.95, 0.55]) k.torus(1.12, 0.05, RED, 0, 0, z, 'paint')
   // rivets
   for (const z of [-0.8, 0.4, 0.7]) for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283; k.geo(tip, '#c98a16', 'metal', Math.cos(a) * 1.115, Math.sin(a) * 1.115, z, 0, 0, 0, 0.024) }
@@ -183,6 +193,11 @@ export function buildSub(name: string) {
   k.box(0.07, 1.5, 0.7, RED, 0, 0.3, 2, 'paint', 0.03)
   k.ball(0.78, '#29454d', 0, 0.1, -1.5, 'glass', 1, 1, 0.85)
   k.torus(0.8, 0.07, BRONZE, 0, 0.1, -1.62)
+  for (const s of [-1, 1]) k.panel(1.25, 0.3, plate, s * 1.125, -0.2, plateAt, { ry: (s * Math.PI) / 2, glow: 0 })
+}
+
+export function buildSub(name: string) {
+  const sub = new THREE.Group(), k = new Kit()
   const paint = (g: CanvasRenderingContext2D, w: number, h: number, name: string) => {
     g.fillStyle = YELLOW
     g.fillRect(0, 0, w, h)
@@ -197,7 +212,7 @@ export function buildSub(name: string) {
     paint(c.getContext('2d')!, c.width, c.height, n)
     plate.needsUpdate = true
   }
-  for (const s of [-1, 1]) k.panel(1.25, 0.3, plate, s * 1.125, -0.2, -0.2, { ry: (s * Math.PI) / 2, glow: 0 })
+  subBody(k, plate)
   sub.add(k.build())
 
   const p = new Kit()

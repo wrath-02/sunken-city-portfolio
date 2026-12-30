@@ -15,7 +15,7 @@ export default function Touch({ engine }: { engine: Engine }) {
   if (hidden) return null
 
   const steer = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.type === 'pointerdown') { e.currentTarget.setPointerCapture(e.pointerId); if (useGame.getState().autopilot || useGame.getState().touring) engine.cancel() }
+    if (e.type === 'pointerdown') { e.currentTarget.setPointerCapture(e.pointerId); if (useGame.getState().autopilot) engine.cancel() }
     else if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
     const r = e.currentTarget.getBoundingClientRect(), R = r.width / 2
     let x = (e.clientX - r.left) / R - 1, y = (e.clientY - r.top) / R - 1

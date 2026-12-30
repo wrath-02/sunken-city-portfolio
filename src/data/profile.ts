@@ -1,6 +1,6 @@
 export const profile = {
   name: 'Anshul Kumar',
-  role: 'Full Stack Developer',
+  role: 'Software Development Engineer',
   tagline: 'I build across the stack — web, mobile, and the services behind them.',
   // Résumé URL — the ONLY place to change it. Either the local file in public/
   // (current) or paste a Google Drive "anyone with the link" URL here to update

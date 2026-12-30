@@ -1,165 +1,140 @@
 import * as THREE from 'three'
-import { Kit, canvasTexture } from './kit'
+import { uTime, underwaterMaterial } from './kit'
 import { floorAt } from './layout'
+import type { Part } from './real'
+import { blotch } from './surface'
 
-/** The few small things that live past the last notice. They watch the
- *  submarine, and they all hide a moment before she arrives. */
+/** The few small things that live past the last notice and the skeleton behind it. All of them are
+ *  scans of real deep-sea animals, at the wrong size. They watch the submarine, and they all hide
+ *  a moment before she arrives. */
 const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k
 
-/** a wet, veined eye with a sideways slit, looking along +z */
-let eyeMat: THREE.MeshStandardMaterial | null = null
-function eye(k: Kit, x: number, y: number, z: number, r: number) {
-  if (!eyeMat) {
-    const map = canvasTexture(1024, 512, (g, w, h) => {
-      const cx = w / 4, cy = h / 2, ring = (R: number, stops: [number, string][]) => {
-        const q = g.createRadialGradient(cx, cy, 0, cx, cy, R)
-        stops.forEach(([o, c]) => q.addColorStop(o, c))
-        g.fillStyle = q
-        g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill()
-      }
-      g.fillStyle = '#6b4a44'; g.fillRect(0, 0, w, h)
-      ring(230, [[0, '#c9b995'], [0.55, '#b39a7c'], [1, '#6b4a44']])
-      for (let i = 0; i < 46; i++) {
-        const a = (i / 46) * 6.283
-        g.strokeStyle = `rgba(120,30,28,${0.25 + (i % 4) * 0.12})`; g.lineWidth = 1 + (i % 3)
-        g.beginPath(); g.moveTo(cx + Math.cos(a) * 225, cy + Math.sin(a) * 225)
-        g.quadraticCurveTo(cx + Math.cos(a + 0.12) * 165, cy + Math.sin(a + 0.12) * 165, cx + Math.cos(a - 0.06) * (110 + (i % 5) * 9), cy + Math.sin(a - 0.06) * (110 + (i % 5) * 9)); g.stroke()
-      }
-      ring(98, [[0, '#e0a03e'], [0.6, '#a85a1c'], [0.92, '#3a1709'], [1, 'rgba(40,16,8,0)']])
-      for (let i = 0; i < 60; i++) { const a = (i / 60) * 6.283; g.strokeStyle = 'rgba(50,18,6,.4)'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30); g.lineTo(cx + Math.cos(a) * 86, cy + Math.sin(a) * 86); g.stroke() }
-      g.fillStyle = '#050303'; g.beginPath(); g.ellipse(cx, cy, 70, 17, 0, 0, 7); g.fill()
-    })
-    eyeMat = new THREE.MeshStandardMaterial({ map, roughness: 0.12, emissive: '#fff', emissiveMap: map, emissiveIntensity: 0.3 })
+/* young of the creature by the sign, standing in their burrows: x, z, how far they reach out */
+const BURROWS: [number, number, number][] = [[8.5, -614, 3.4], [10.6, -615.8, 2.5], [-11, -664, 3.6], [-8, -722, 3.1]]
+/* walkers: x, z, size, what */
+const WALKERS: [number, number, number, 'crab' | 'isopod'][] = [[-6.4, -640, 5.6, 'crab'], [-9, -770, 5.2, 'isopod']]
+/* gliders, each on its own: centre, radius, size */
+const GLIDERS: [number, number, number, number, number][] = [[2, -80, -624, 9, 4.4], [1, -84, -696, 11, 5.6]]
+
+export type Brood = Record<'crab' | 'isopod' | 'ray' | 'eel', Part[]>
+
+/** wet skin in the dark: scanned colour, a cold rim, and lamps kept from bleaching it */
+function skin(p: Part, env: THREE.Texture, key: string, move: string, light = '', shape = '', reach = 0, nth = 0) {
+  const from = p.mat as THREE.MeshStandardMaterial, scan = !!p.geo.attributes.color
+  const m = underwaterMaterial(new THREE.MeshStandardMaterial({ map: from.map, vertexColors: scan, roughness: 0.42, envMap: env, envMapIntensity: 0.9, side: THREE.DoubleSide })), wet = m.onBeforeCompile
+  const u = { uGo: { value: 0 }, uUp: { value: 1 }, uNod: { value: 0 }, uBody: { value: new THREE.Vector2(reach, nth) } }
+  m.onBeforeCompile = (s, r) => {
+    wet.call(m, s, r)
+    Object.assign(s.uniforms, u, { uT: uTime, uN: blotch() })
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 oP; uniform float uGo,uUp,uNod; uniform vec2 uBody;')
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${shape}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\noP=position;\n${move}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 oP; uniform sampler2D uN; uniform float uGo,uUp;')
+      .replace('#include <color_fragment>', scan ? 'diffuseColor.rgb*=vColor*vColor;' : '')
+      .replace('#include <opaque_fragment>', `
+        { outgoingLight=outgoingLight/(1.+max(0.,dot(outgoingLight,vec3(.33))-.06)*3.2);
+          float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.6); outgoingLight+=vec3(.03,.075,.085)*rim; ${light} }
+        #include <opaque_fragment>`)
   }
-  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 36, 24), eyeMat)
-  m.position.set(x, y, z)
-  k.group.add(m)
+  m.customProgramCacheKey = () => 'brood' + key
+  const mesh = new THREE.Mesh(p.geo, m)
+  mesh.frustumCulled = false
+  return { mesh, u }
 }
 
-/* eyes on stalks, rooted in the sand: x, z */
-const STALKS: [number, number][] = [[8.5, -367], [10.4, -368.6], [9.6, -365.2], [-10.5, -379], [-12, -377.4], [-11, -432], [-12.8, -430.4], [-10, -429.4], [12, -437.5], [13.6, -435.6]]
-/* three-legged walkers: x, z, size */
-const WALKERS: [number, number, number][] = [[5.6, -375, 1], [-6.4, -399, 1.25], [10, -430, 1.1]]
-/* gliders, two loose groups: centre, radius */
-const GLIDERS: [number, number, number, number][] = [[0, -76, -376, 9], [2, -78, -379, 12], [-2, -80, -374, 7], [1, -80, -434, 11], [-3, -83, -431, 14]]
+// the same drowned skin as the grown one: pale at the mouth, blotched, dark further down
+const EEL = `float s=-oP.z, spot=texture2D(uN,vec2(oP.z*2.2,oP.y*5.)).g;
+  outgoingLight*=vec3(.66,.8,.82)*(.45+.75*spot)*mix(1.15,.5,smoothstep(.05,.3,s));`
+
+const SHAPES = {
+  // everything past the edge of the shell is leg: it lifts, reaches and sets down, one after another
+  crab: `{ float out_=max(0.,length(position.xz)-.17), ph=atan(position.z,position.x)*3.+sign(position.x)*1.2, w=uT*5.2*step(.01,uGo)+ph;
+    transformed.y+=max(0.,sin(w))*out_*.34*uGo; transformed.x+=cos(w)*out_*.26*uGo; transformed.y+=sin(uT*1.3+ph)*out_*.035; }`,
+  isopod: `{ float out_=max(0.,abs(position.x)-.2)*smoothstep(.06,-.06,position.y), w=uT*7.5-position.z*15.+step(0.,position.x)*3.14;
+    transformed.z+=cos(w)*out_*.55*uGo; transformed.y+=max(0.,sin(w))*out_*.5*uGo; float feel=smoothstep(.42,.5,position.z); transformed.x+=sin(uT*2.3+position.x*8.)*.03*feel; transformed.y+=sin(uT*1.7)*.02*feel; }`,
+  // waves run back along the edge of the disc; the tail trails after
+  ray: `{ float e=max(0.,abs(position.x)-.08), tail=smoothstep(.05,-.75,position.z);
+    transformed.y+=sin(uT*(2.1+uGo*5.)+position.z*5.5-abs(position.x)*2.)*e*e*(1.5+uGo); transformed.x+=sin(uT*1.2+position.z*3.)*tail*tail*.16; transformed.y+=tail*tail*.1*cos(uT*.9); }`,
+}
 
 export function buildAliens() {
   const group = new THREE.Group()
-
-  const stalks = STALKS.map(([x, z], i) => {
-    const k = new Kit(), h = 2 + (i % 3) * 0.7
-    k.tube([[0, -0.4, 0], [0.12, h * 0.35, 0.1], [-0.1, h * 0.7, -0.08], [0, h, 0]], 0.12, '#4a3340', 'plain', 16)
-    for (let j = 1; j < 7; j++) k.torus(0.135, 0.028, '#8c5f6c', Math.sin(j * 1.1) * 0.05, (h * j) / 7, 0, 'plain', Math.PI / 2, 0, 0, 16)
-    const g = k.build(), head = new THREE.Group(), e = new Kit()
-    eye(e, 0, 0, 0, 0.36)
-    e.ball(0.41, '#5d3f4c', 0, 0.07, -0.08, 'plain', 1, 0.95, 0.9)
-    head.add(e.build())
-    head.position.y = h + 0.2
-    g.add(head)
-    // a collar it pulls back into
-    const c = new Kit()
-    c.torus(0.42, 0.17, '#4a3340', 0, 0.06, 0, 'plain', Math.PI / 2, 0, 0, 24)
-    const nest = c.build(), y = floorAt(x, z)
-    nest.position.set(x, y, z)
-    g.position.set(x, y, z)
-    group.add(g, nest)
-    return { g, head, x, y, z, up: 1, p: i * 1.7 }
-  })
-
-  const walkers = WALKERS.map(([x, z, s], i) => {
-    const g = new THREE.Group(), k = new Kit()
-    k.ball(0.62, '#5a665c', 0, 3.1, 0, 'paint', 1, 1.25, 1.05)
-    // a hood over the eye, and a mouth that is only a seam
-    k.torus(0.36, 0.09, '#454f47', 0, 3.14, 0.5, 'paint', -0.15, 0, 0, 28)
-    k.tube([[-0.34, 2.68, 0.42], [-0.12, 2.56, 0.55], [0.12, 2.6, 0.55], [0.34, 2.7, 0.42]], 0.025, '#1a1412', 'plain', 14)
-    for (let j = 0; j < 7; j++) k.ball(0.07, '#ffb48f', Math.sin(j * 0.9) * 0.5, 3.45 + Math.cos(j * 0.9) * 0.3, -0.42 + (j % 2) * 0.1, 'glow')
-    for (const a of [-0.3, 0, 0.3]) k.tube([[a, 3.7, -0.1], [a * 1.6, 4.3, -0.35], [a * 2.6, 4.5, -0.8]], 0.018, '#7e8c7e', 'plain', 12)
-    eye(k, 0, 3.12, 0.4, 0.34)
-    const body = k.build()
-    const legs = [0, 1, 2].map((j) => {
-      const q = new Kit(), a = (j / 3) * Math.PI * 2 + 0.5, dx = Math.sin(a), dz = Math.cos(a)
-      q.tube([[0, 0, 0], [dx * 0.9, 0.55, dz * 0.9], [dx * 1.35, -1, dz * 1.35], [dx * 1.5, -2.7, dz * 1.5]], 0.06, '#4b574e', 'paint', 24)
-      q.ball(0.12, '#3a433c', dx * 1.35, -1, dz * 1.35, 'plain')
-      const leg = q.build()
-      leg.position.y = 2.75
-      body.add(leg)
-      return leg
-    })
-    g.add(body)
-    g.scale.setScalar(s)
-    group.add(g)
-    return { g, legs, x, z, at: 0, dir: i % 2 ? -1 : 1, face: 0, step: i * 2, sink: 0 }
-  })
-
-  /* gliders: a soft drop of a body between two veined wings */
-  const veins = canvasTexture(256, 256, (g, w, h) => {
-    g.fillStyle = '#000'
-    g.fillRect(0, 0, w, h)
-    for (let i = 0; i < 9; i++) {
-      g.strokeStyle = `rgba(255,150,130,${0.35 + (i % 3) * 0.2})`
-      g.lineWidth = 3 - (i % 3)
-      g.beginPath()
-      g.moveTo(0, h * (0.2 + i * 0.075))
-      g.quadraticCurveTo(w * 0.5, h * (0.1 + i * 0.1), w, h * (0.02 + i * 0.12))
-      g.stroke()
-    }
-  })
-  const wingMat = new THREE.MeshStandardMaterial({ color: '#8a6a86', roughness: 0.4, side: THREE.DoubleSide, transparent: true, opacity: 0.86, emissive: '#fff', emissiveMap: veins, emissiveIntensity: 1.5, depthWrite: false })
-  const wing = new THREE.Shape()
-  wing.moveTo(0, 0.55)
-  wing.bezierCurveTo(0.7, 0.7, 1.3, 0.25, 1.9, -0.5)
-  wing.bezierCurveTo(1.2, -0.25, 0.8, -0.7, 0, -0.6)
-  const wg = new THREE.ShapeGeometry(wing, 14).rotateX(Math.PI / 2), wp = wg.attributes.position
-  for (let i = 0; i < wp.count; i++) wg.attributes.uv.setXY(i, wp.getX(i) / 1.9, wp.getZ(i) / 1.3 + 0.5)
-  const gliders = GLIDERS.map(([x, y, z, r], i) => {
-    const g = new THREE.Group(), k = new Kit()
-    k.ball(0.3, '#a5808f', 0, 0, 0.1, 'plain', 0.8, 0.7, 2.1)
-    k.ball(0.1, '#ff9d86', 0, 0.02, 0.5, 'glow')
-    for (const s of [-1, 1]) { k.ball(0.07, '#f3d9a8', s * 0.17, 0.08, 0.6, 'glow'); k.tube([[s * 0.06, 0, -0.4], [s * 0.16, 0.06, -1.3], [s * 0.1, -0.04, -2.3]], 0.018, '#c78a86', 'plain', 14) }
-    const wings = [-1, 1].map((s) => {
-      const m = new THREE.Mesh(wg, wingMat)
-      m.scale.x = s
-      g.add(m)
-      return m
-    })
-    g.add(k.build())
-    g.scale.setScalar(0.85 + (i % 3) * 0.2)
-    group.add(g)
-    return { g, wings, x, y, z, r, a: i * 2.1, off: new THREE.Vector3(), way: i % 2 ? 1 : -1 }
-  })
-  group.traverse((o) => { o.castShadow = false })
-
   const V = new THREE.Vector3()
   let fear = 0
+  type Beast = ReturnType<typeof skin>
+  const burrows: { g: THREE.Group; b: Beast[]; x: number; y: number; z: number; reach: number; up: number; face: number; p: number }[] = []
+  const walkers: { g: THREE.Group; b: Beast[]; x: number; z: number; at: number; dir: number; face: number; size: number; kind: 'crab' | 'isopod'; pace: number }[] = []
+  const gliders: { g: THREE.Group; b: Beast[]; x: number; y: number; z: number; r: number; a: number; off: THREE.Vector3; way: number }[] = []
+
+  /** they arrive with the other models, long before anyone gets this far */
+  function hatch(brood: Brood, env: THREE.Texture) {
+    BURROWS.forEach(([x, z, reach], i) => {
+      // head at the top, looking at you: the last stretch of the body bends over forwards
+      const L = 11, THICK = 13
+      const curve = `
+        float d=uBody.x*uUp+.0-(-position.z)*${L.toFixed(1)}, a=1.15, top=uBody.x*uUp-a, u=clamp((d-top)/a,0.,1.), th=u*(1.25+uNod)+.001, big=1.25+uNod;
+        vec3 mid=vec3(0.,min(d,top)+(u>0.?sin(th)*a/big:0.),u>0.?(1.-cos(th))*a/big:0.);
+        float sway=max(0.,d)*max(0.,d)*.022; mid.x+=sin(uT*.9+uBody.y*1.7+d*.5)*sway; mid.z+=cos(uT*.7+uBody.y*2.3+d*.4)*sway;
+        vec3 F=vec3(0.,cos(th),sin(th)), Y=vec3(0.,sin(th),-cos(th)), X=vec3(1.,0.,0.);`
+      const b = brood.eel.map((p) => skin(p, env, 'eel' + !!p.geo.attributes.color, `transformed=mid+(X*position.x*mix(1.,2.1,smoothstep(.15,.24,-position.z))+Y*position.y)*mix(1.,min(1.,.031/max(.001,length(position.xy))),smoothstep(.085,.1,-position.z)*(1.-smoothstep(.16,.22,-position.z)))*${THICK.toFixed(1)}*(1.+.25*smoothstep(.14,.0,-position.z)); if(d<-1.2) transformed=vec3(0.,-1.2,0.);`, EEL, `${curve}\nobjectNormal=X*normal.x+Y*normal.y+F*normal.z;`, reach, i))
+      const g = new THREE.Group(), y = floorAt(x, z)
+      for (const q of b) g.add(q.mesh)
+      // the lip of the burrow
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.3, 14, 40).rotateX(Math.PI / 2).scale(1, 0.45, 1), underwaterMaterial(new THREE.MeshStandardMaterial({ color: '#8f9b94', roughness: 1 })))
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.62, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#01060b' }))
+      lip.position.set(x, y + 0.02, z); hole.position.set(x, y + 0.1, z)
+      g.position.set(x, y, z)
+      group.add(g, lip, hole)
+      burrows.push({ g, b, x, y, z, reach, up: 1, face: 0, p: i * 1.7 })
+    })
+    WALKERS.forEach(([x, z, size, kind], i) => {
+      const g = new THREE.Group(), b = brood[kind].map((p) => skin(p, env, kind, SHAPES[kind]))
+      for (const q of b) g.add(q.mesh)
+      g.scale.setScalar(size)
+      group.add(g)
+      walkers.push({ g, b, x, z, at: 0, dir: i % 2 ? -1 : 1, face: 0, size, kind, pace: 0 })
+    })
+    GLIDERS.forEach(([x, y, z, r, size], i) => {
+      const g = new THREE.Group()
+      // a few cold sparks along the edge of the wings
+      const b = brood.ray.map((p) => skin(p, env, 'ray', SHAPES.ray, 'float e=abs(oP.x)+abs(oP.z-.28)*.9; outgoingLight+=vec3(.25,.75,.8)*smoothstep(.36,.5,e)*step(-.25,oP.z)*smoothstep(.72,.84,texture2D(uN,oP.xz*1.9).b)*(.35+.35*sin(uT*1.6-e*22.));'))
+      for (const q of b) g.add(q.mesh)
+      g.scale.setScalar(size)
+      group.add(g)
+      gliders.push({ g, b, x, y, z, r, a: i * 2.1, off: new THREE.Vector3(), way: i % 2 ? 1 : -1 })
+    })
+    group.traverse((o) => { o.castShadow = false })
+  }
+
   return {
     group,
+    hatch,
     update(t: number, dt: number, cam: THREE.Vector3, sub: THREE.Vector3, scared: boolean) {
-      group.visible = cam.z < -325
+      group.visible = cam.z < -530
       if (!group.visible) return
       fear += ((scared ? 1 : 0) - fear) * (1 - Math.exp(-dt * (scared ? 3.5 : 0.5)))
 
-      for (const s of stalks) {
-        const d = Math.hypot(sub.x - s.x, sub.y - s.y - 2, sub.z - s.z), want = scared || d < 6.5 ? 0.02 : 1
-        s.up += (want - s.up) * (1 - Math.exp(-dt * (want < s.up ? 9 : 0.9)))
-        s.g.scale.set(0.6 + s.up * 0.4, s.up, 0.6 + s.up * 0.4)
-        s.g.visible = s.up > 0.05
-        s.g.rotation.set(Math.sin(t * 0.7 + s.p) * 0.07, 0, Math.cos(t * 0.6 + s.p) * 0.08)
-        s.head.scale.y = 1 / Math.max(0.3, s.up)
-        s.head.rotation.set(-Math.atan2(sub.y - s.y - 2, Math.hypot(sub.x - s.x, sub.z - s.z)) * 0.8, Math.atan2(sub.x - s.x, sub.z - s.z), 0, 'YXZ')
+      for (const s of burrows) {
+        const d = Math.hypot(sub.x - s.x, sub.y - s.y - 2, sub.z - s.z), want = scared || d < 6.5 ? 0 : d < 11 ? 0.72 : 1
+        s.up += (want - s.up) * (1 - Math.exp(-dt * (want < s.up - 0.3 ? 9 : 0.9)))
+        s.face = turn(s.face, Math.atan2(sub.x - s.x, sub.z - s.z), 1 - Math.exp(-dt * 1.6))
+        s.g.rotation.y = s.face + Math.sin(t * 0.5 + s.p) * 0.14
+        s.g.visible = s.up > 0.04
+        for (const q of s.b) { q.u.uUp.value = s.up; q.u.uNod.value = Math.sin(t * 0.8 + s.p) * 0.12 }
       }
 
       for (const w of walkers) {
         const near = Math.hypot(sub.x - w.x - w.at, sub.z - w.z) < 17
         // it stops to look at you, and folds flat into the sand when afraid
-        const pace = scared || near ? 0 : 0.9
-        w.at += w.dir * pace * dt
+        w.pace += ((scared || near ? 0 : 1) - w.pace) * (1 - Math.exp(-dt * 3))
+        w.at += w.dir * w.pace * (w.kind === 'crab' ? 0.95 : 0.6) * dt
         if (Math.abs(w.at) > 4) w.dir = -Math.sign(w.at)
-        w.step += dt * pace * 3.2
-        const x = w.x + w.at
-        w.face = turn(w.face, near ? Math.atan2(sub.x - x, sub.z - w.z) : (w.dir * Math.PI) / 2, 1 - Math.exp(-dt * 2))
-        w.legs.forEach((l, i) => l.rotation.set(Math.sin(w.step + i * 2.1) * 0.24 * (pace ? 1 : 0.15) + fear * 0.5, 0, fear * 0.5))
-        w.g.position.set(x, floorAt(x, w.z) + Math.abs(Math.sin(w.step)) * 0.1 - fear * 3.4 * w.g.scale.x, w.z)
-        w.g.rotation.y = w.face
+        const x = w.x + w.at, ahead = (w.dir * Math.PI) / 2
+        // a crab walks sideways, so it never has to look away
+        w.face = turn(w.face, near || w.kind === 'crab' ? Math.atan2(sub.x - x, sub.z - w.z) : ahead, 1 - Math.exp(-dt * 1.6))
+        for (const q of w.b) q.u.uGo.value = Math.max(w.pace, fear)
+        w.g.position.set(x, floorAt(x, w.z) + w.size * (w.kind === 'crab' ? 0.31 : 0.15) - fear * w.size * 0.62, w.z)
+        w.g.rotation.set(w.kind === 'crab' ? -0.1 : 0, w.face, 0, 'YXZ')
       }
 
       for (const g of gliders) {
@@ -171,9 +146,7 @@ export function buildAliens() {
         g.off.addScaledVector(V.normalize(), push * dt * 3).multiplyScalar(Math.exp(-dt * 0.5))
         g.g.position.set(x, y + fear * 34, z).add(g.off)
         g.g.rotation.set(-fear * 0.9, Math.atan2(-Math.sin(g.a) * g.way, Math.cos(g.a) * 0.8 * g.way), g.way * -0.25, 'YXZ')
-        const flap = Math.sin(t * (2.1 + fear * 7) + g.r) * 0.45
-        g.wings[0].rotation.z = -flap
-        g.wings[1].rotation.z = flap
+        for (const q of g.b) q.u.uGo.value = fear
       }
     },
   }
