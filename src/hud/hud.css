@@ -169,6 +169,10 @@
   @keyframes slide { from { transform: translateY(40px); opacity: 0; } }
 }
 @media (max-height: 560px) and (pointer: coarse) { .entry { top: 12px; bottom: 12px; max-height: calc(100% - 24px); }   .vex { left: 164px; right: 116px; width: auto; bottom: 12px; top: auto; } .vex p { font-size: 15px; padding: 8px 12px; } .gauge { display: none; } .title p { font-size: 16px; margin-bottom: 12px; } .title { padding: 16px 20px; bottom: 12px; } .title h1 { font-size: 34px; } }
+@media (max-width: 390px) { .zones button { font-size: 14px; padding-inline: 6px; } }
+/* the thumb stick takes the gauge's corner, so on tablets the gauge moves above Up and Down */
+@media (min-width: 761px) and (min-height: 561px) { .hud:has(.stick) .gauge { left: auto; right: 22px; bottom: 182px; width: 112px; } }
+@media (max-height: 560px) and (pointer: coarse) { .hud:has(.vex) .prompt { bottom: 96px; } }
 @media (max-width: 1040px) { .nosignal { top: 126px; } }
 @media (max-width: 760px) { .nosignal { top: 232px; font-size: 26px; } }
 @media (max-height: 560px) and (pointer: coarse) { .nosignal { top: 118px; left: 24px; transform: none; font-size: 22px; } }

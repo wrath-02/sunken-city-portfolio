@@ -84,7 +84,7 @@ function Title({ engine }: { engine: Engine | null }) {
     return (
       <section className="title">
         <h1>{profile.name}</h1>
-        <p>This browser could not start the 3D city. Everything in it is also on one plain page.</p>
+        <p>{engine ? 'The 3D city stopped: this device’s graphics gave out. Reload the page to dive again; what you found is saved. ' : 'This browser could not start the 3D city. '}Everything in it is also on one plain page.</p>
         <div className="row"><a className="key yellow big" href="/recruiter">Read the résumé</a></div>
       </section>
     )

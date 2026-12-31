@@ -1,30 +1,28 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { profile } from '../data/profile'
 
 // Web3Forms access key: safe in the client, it can only SUBMIT to the form.
 const ACCESS_KEY = import.meta.env.VITE_WEB3FORMS_KEY as string | undefined
 const LIMITS = { name: 80, email: 120, message: 2000 }
-const COOLDOWN_MS = 8000
+/** kept while the panel is shut, so a look at the logbook does not cost anybody their message */
+let draft = { name: '', email: '', message: '' }
 
 type Status = 'idle' | 'sending' | 'sent' | 'error'
 
 export default function MessageForm() {
   const [status, setStatus] = useState<Status>('idle')
-  const [form, setForm] = useState({ name: '', email: '', message: '' })
+  const [form, setForm] = useState(draft)
   const [trap, setTrap] = useState('') // honeypot: only bots fill this in
-  const lastSent = useRef(0)
-  const edit = (patch: Partial<typeof form>) => { setForm({ ...form, ...patch }); if (status !== 'sending') setStatus('idle') }
+  const edit = (patch: Partial<typeof form>) => { setForm((draft = { ...form, ...patch })); if (status !== 'sending') setStatus('idle') }
 
   const send = async (e: FormEvent) => {
     e.preventDefault()
     if (status === 'sending' || !form.name.trim() || !form.message.trim()) return
     if (trap) return setStatus('sent')
-    if (Date.now() - lastSent.current < COOLDOWN_MS) return
     if (!ACCESS_KEY) {
       console.error('VITE_WEB3FORMS_KEY is not set, so the contact form cannot send.')
       return setStatus('error')
     }
-    lastSent.current = Date.now()
     setStatus('sending')
     try {
       const res = await fetch('https://api.web3forms.com/submit', {
@@ -38,7 +36,7 @@ export default function MessageForm() {
       const data = await res.json()
       if (!res.ok || !data.success) throw new Error('rejected')
       setStatus('sent')
-      setForm({ name: '', email: '', message: '' })
+      setForm((draft = { name: '', email: '', message: '' }))
     } catch {
       setStatus('error')
     }

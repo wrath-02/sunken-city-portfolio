@@ -33,7 +33,7 @@ export function Coach() {
       setHeld((h) => [...h, name(e)])
       setUsed((u) => (u.includes(name(e)) ? u : [...u, name(e)]))
     }
-    const up = (e: KeyboardEvent) => setHeld((h) => h.filter((k) => k !== name(e)))
+    const up = (e: KeyboardEvent) => setHeld((h) => (e.key === 'Meta' ? [] : h.filter((k) => k !== name(e))))
     const blur = () => setHeld([])
     addEventListener('keydown', down)
     addEventListener('keyup', up)
