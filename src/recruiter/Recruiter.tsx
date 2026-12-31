@@ -2,21 +2,17 @@ import { useEffect } from 'react'
 import { fill } from '../content'
 import text from '../content/resume.json'
 import { profile } from '../data/profile'
-import { experience } from '../data/experience'
-import { skills } from '../data/skills'
 import { projects } from '../data/projects'
 
 /**
  * /recruiter — a deliberately plain, ATS-friendly, print-ready resume.
  *
  * This is the "shared with a recruiter" view: no 3D city, no animations,
- * no heavy bundle. It reuses the SAME data the interactive portfolio reads
- * (profile / experience / skills / projects) so there's one source of truth.
+ * no heavy bundle. Its words follow the résumé PDF and live in
+ * src/content/resume.json; links and contact details are shared with the game.
  */
 
-/** longer wording than the habitat panel in the game uses */
-const { education, achievements, headings: H } = text
-const SKILL_GROUPS = Object.entries(text.groups).map(([key, label]) => ({ key, label }))
+const { experience, skills, education, achievements, headings: H } = text
 
 // schema.org Person / structured data — makes the shared link parse cleanly
 // in search results and lets tools pull a structured profile out of the page.
@@ -30,7 +26,7 @@ function structuredData() {
     email: `mailto:${profile.socials.email}`,
     url: 'https://anshulnexus.vercel.app/recruiter',
     sameAs: [profile.socials.github, profile.socials.linkedin],
-    knowsAbout: skills.map((s) => s.name),
+    knowsAbout: skills.flatMap((s) => s.list),
     alumniOf: {
       '@type': 'CollegeOrUniversity',
       name: education.school,
@@ -113,7 +109,7 @@ export default function Recruiter() {
         {/* ---- Experience ---- */}
         <Section title={H.experience}>
           {experience.map((job) => (
-            <article key={job.id} className="resume-entry">
+            <article key={job.company} className="resume-entry">
               <div className="resume-entry-head">
                 <div>
                   <h3 className="resume-entry-title">
@@ -124,53 +120,49 @@ export default function Recruiter() {
                 <span className="resume-date">{job.duration}</span>
               </div>
               <ul className="resume-bullets">
-                {job.responsibilities.map((r, i) => (
+                {job.points.map((r, i) => (
                   <li key={i}>{r}</li>
                 ))}
               </ul>
-              <p className="resume-tech">{job.tech.join(' · ')}</p>
             </article>
           ))}
+        </Section>
+
+        {/* ---- Projects ---- */}
+        <Section title={H.projects}>
+          {text.projects.map((p) => {
+            const { github, demo } = projects.find((q) => q.id === p.id) ?? {}
+            return (
+              <article key={p.id} className="resume-entry">
+                <div className="resume-entry-head">
+                  <h3 className="resume-entry-title">{p.title}</h3>
+                  <span className="resume-date">
+                    {demo && <a className="resume-link" href={demo} target="_blank" rel="noreferrer">{text.website}</a>}
+                    {demo && github && ' · '}
+                    {github && <a className="resume-link" href={github} target="_blank" rel="noreferrer">{text.source}</a>}
+                  </span>
+                </div>
+                <p className="resume-meta">{p.technologies.join(' · ')}</p>
+                <ul className="resume-bullets">
+                  {p.points.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              </article>
+            )
+          })}
         </Section>
 
         {/* ---- Skills ---- */}
         <Section title={H.skills}>
           <div className="resume-skills">
-            {SKILL_GROUPS.map((g) => {
-              const items = skills.filter((s) => s.category === g.key)
-              if (!items.length) return null
-              return (
-                <div key={g.key} className="resume-skill-row">
-                  <span className="resume-skill-label">{g.label}</span>
-                  <span className="resume-skill-list">{items.map((s) => s.name).join(' · ')}</span>
-                </div>
-              )
-            })}
-          </div>
-        </Section>
-
-        {/* ---- Projects ---- */}
-        <Section title={H.projects}>
-          {projects.map((p) => (
-            <article key={p.id} className="resume-entry">
-              <div className="resume-entry-head">
-                <h3 className="resume-entry-title">
-                  {p.title}
-                  {p.github && (
-                    <>
-                      {' — '}
-                      <a className="resume-link" href={p.github} target="_blank" rel="noreferrer">
-                        {text.source}
-                      </a>
-                    </>
-                  )}
-                </h3>
-                <span className="resume-date">{p.status}</span>
+            {skills.map((g) => (
+              <div key={g.label} className="resume-skill-row">
+                <span className="resume-skill-label">{g.label}</span>
+                <span className="resume-skill-list">{g.list.join(' · ')}</span>
               </div>
-              <p className="resume-summary">{p.summary}</p>
-              <p className="resume-tech">{p.stack.join(' · ')}</p>
-            </article>
-          ))}
+            ))}
+          </div>
         </Section>
 
         {/* ---- Education + Achievements ---- */}
@@ -180,6 +172,9 @@ export default function Recruiter() {
             <p className="resume-meta">{education.school}</p>
             <p className="resume-meta">
               {education.location} · {education.duration}
+            </p>
+            <p className="resume-meta">
+              {text.cgpa}: {education.cgpa}
             </p>
           </Section>
 
@@ -305,6 +300,7 @@ const RESUME_CSS = `
 .resume-bullets {
   margin: 8px 0 0;
   padding-left: 18px;
+  list-style: disc;
   font-size: 13.5px;
   line-height: 1.55;
 }
@@ -318,7 +314,7 @@ const RESUME_CSS = `
 .resume-summary { font-size: 13.5px; line-height: 1.6; margin: 6px 0 0; }
 .resume-skills { display: flex; flex-direction: column; gap: 8px; }
 .resume-skill-row { display: flex; gap: 12px; font-size: 13.5px; line-height: 1.5; }
-.resume-skill-label { flex: 0 0 130px; font-weight: 600; }
+.resume-skill-label { flex: 0 0 170px; font-weight: 600; }
 .resume-skill-list { color: var(--muted); }
 .resume-link { color: var(--accent); font-weight: 600; font-size: 13px; }
 .resume-twocol {
@@ -331,7 +327,7 @@ const RESUME_CSS = `
   .resume-page { padding: 36px 22px 60px; }
   .resume-contact { text-align: left; }
   .resume-twocol { grid-template-columns: 1fr; gap: 0; }
-  .resume-skill-label { flex-basis: 96px; }
+  .resume-skill-label { flex-basis: 120px; }
 }
 
 @media print {
