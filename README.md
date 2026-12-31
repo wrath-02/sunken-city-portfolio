@@ -87,8 +87,25 @@ src/
 
 ## Changing the content
 
-Edit the files in `src/data/`. The city makes room by itself: a new skill gets a tablet, a new project gets a treasure chest, and a new job gets a door. There is space for about 20 skills, 7 projects and 7 jobs. New jobs go at the top of the list.
+Edit the JSON files in [`src/content/`](src/content/README.md). The city makes room by itself: a new skill gets a tablet, a new project gets a treasure chest, and a new job gets a door. There is space for about 20 skills, 7 projects and 7 jobs. New jobs go at the top of the list.
 
 ## Before this
 
 The previous version was a neon cyberpunk city: [cyber-dev-city-portfolio](https://github.com/wrath-02/cyber-dev-city-portfolio).
+
+## Make it yours
+
+Fork it, change it and put your own city online. Please replace what is about me first:
+
+- everything in `src/content/`
+- `anshul-kumar-resume.pdf`, `anshul-kumar.jpg`, `anshul-kumar-underwater.jpg`, `og-image.jpg` and the icons in `public/`
+- the name in `public/site.webmanifest`, and the web address in `index.html`, `public/sitemap.xml`, `public/robots.txt` and `src/recruiter/Recruiter.tsx`
+
+## License
+
+| What | Terms |
+| --- | --- |
+| The code | [MIT](LICENSE). Use it for anything, and keep the copyright notice |
+| 3D models and textures in `public/models/` | Made by other people: CC BY 4.0 or CC0, listed in [the model credits](public/models/CREDITS.md). If you keep them, keep the credits |
+| Sounds in `public/sounds/` | Mixed from NOAA and National Park Service recordings, listed in [the sound credits](public/sounds/CREDITS.md) |
+| My name, photos, résumé, and the texts about me and my work | Not included in the license. Please don't reuse them |

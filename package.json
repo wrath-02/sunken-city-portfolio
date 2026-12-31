@@ -2,6 +2,7 @@
   "name": "sunken-city-portfolio",
   "private": true,
   "version": "1.0.0",
+  "license": "MIT",
   "type": "module",
   "description": "A developer portfolio you explore by submarine: a sunken city in real-time 3D.",
   "scripts": {
