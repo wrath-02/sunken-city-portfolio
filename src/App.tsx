@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Engine } from './game/engine'
 import { useGame } from './game/store'
+import { endSound } from './game/sound'
 import Hud from './hud/Hud'
 import './hud/hud.css'
 
@@ -27,8 +28,16 @@ export default function App() {
         console.error(err)
         if (alive) useGame.getState().set({ phase: 'failed' })
       })
+    // the graphics card can drop the whole picture, on phones above all. If it comes back, begin afresh: what was found is saved
+    const view = canvas.current!
+    const dropped = (e: Event) => { e.preventDefault(); if (!alive) return; endSound(); useGame.getState().set({ phase: 'failed' }) }
+    const back = () => { if (alive) location.reload() }
+    view.addEventListener('webglcontextlost', dropped)
+    view.addEventListener('webglcontextrestored', back)
     return () => {
       alive = false
+      view.removeEventListener('webglcontextlost', dropped)
+      view.removeEventListener('webglcontextrestored', back)
       running?.dispose()
       document.documentElement.classList.remove('in-game')
     }

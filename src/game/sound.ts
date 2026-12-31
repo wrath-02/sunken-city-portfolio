@@ -7,18 +7,38 @@ let ac: AudioContext | null = null
 /** `front` skips the limiter: only the bite uses it, and that was mixed to sit just under full scale */
 let master: GainNode, front: GainNode, ambient: GainNode, blast: AudioNode, motor: OscillatorNode, motorGain: GainNode, water: BiquadFilterNode
 
+/** Start has been pressed, and the city has not broken down since */
+let wanted = false
+/** Runs only while there is somebody to hear it: not in a hidden tab, not with the sound off. A phone call
+ *  leaves an iPhone's sound 'interrupted', not 'suspended', so anything but 'running' is woken */
+function settle() {
+  if (!ac) return
+  if (wanted && useGame.getState().sound && !document.hidden) { if (ac.state !== 'running') ac.resume().catch(() => {}) }
+  else if (ac.state === 'running') ac.suspend().catch(() => {})
+}
 /** Built while the city loads, since that takes a moment, and held silent: Start then only has to let it run. */
 export function readySound() {
-  startSound()
+  build()
   void ac?.suspend()
 }
 export function startSound() {
-  if (ac) { if (ac.state === 'suspended') void ac.resume(); return }
+  wanted = true
+  build()
+  settle()
+}
+export function endSound() {
+  wanted = false
+  settle()
+}
+function build() {
+  if (ac) return
   try {
     ac = new AudioContext()
   } catch {
     return
   }
+  document.addEventListener('visibilitychange', settle)
+  addEventListener('pointerdown', settle)
   master = ac.createGain()
   master.gain.value = useGame.getState().sound ? 0.5 : 0
   // nothing may clip, however hard she hits
@@ -161,6 +181,7 @@ export function setSound(on: boolean) {
   if (!ac) return
   master.gain.setTargetAtTime(on ? 0.5 : 0, ac.currentTime, 0.15)
   front.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, 0.05)
+  if (!on) setTimeout(settle, 900) // once it has faded
 }
 /** `beyond`: 0 up to the habitat, 1 well past it */
 export function driveSound(speed: number, dark: number, beyond: number) {
@@ -200,9 +221,9 @@ export const growl = () => {
 }
 
 /** radio static, faded in as the signal goes */
-let hiss: GainNode | null = null
+let hiss: GainNode | null = null, heardAt = -1
 export function staticSound(level: number) {
-  if (!ac) return
+  if (!ac || level === heardAt) return
   if (!hiss) {
     if (level < 0.01) return
     const b = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), d = b.getChannelData(0)
@@ -218,6 +239,7 @@ export function staticSound(level: number) {
     src.connect(f).connect(hiss).connect(master)
     src.start()
   }
+  heardAt = level
   hiss.gain.setTargetAtTime(level * 0.05, ac.currentTime, 0.2)
 }
 /** K-129's distress call: three weak pips */

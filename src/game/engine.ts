@@ -57,6 +57,10 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const lite = phone || (navigator.hardwareConcurrency ?? 8) <= 4
 
+  // no WebGL, no city: find out before 25 MB of it is on its way
+  const probe = document.createElement('canvas').getContext('webgl2')
+  if (!probe) throw new Error('WebGL 2 is not available')
+  probe.getExtension('WEBGL_lose_context')?.loseContext()
   if (!OLD) fetchAhead(lite)
 
   // some browsers cap at 30 fps to save battery; that is not a slow machine
@@ -70,7 +74,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   requestAnimationFrame(listen)
 
   await Promise.race([
-    Promise.all([document.fonts.load(`40px ${DISPLAY}`), document.fonts.load(`800 40px ${TEXT}`), document.fonts.load(`700 40px ${TEXT}`)]),
+    Promise.all([document.fonts.load(`40px ${DISPLAY}`), document.fonts.load(`800 40px ${TEXT}`), document.fonts.load(`700 40px ${TEXT}`)]).catch(() => {}), // a blocked font is not worth the city
     new Promise((r) => setTimeout(r, 3500)),
   ])
   if (!alive()) return null
@@ -78,7 +82,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' })
   renderer.debug.checkShaderErrors = import.meta.env.DEV
   // past about three million pixels a frame nobody sees the difference, but the machine does
-  let ratio = Math.min(devicePixelRatio, lite ? 1.4 : 2, Math.max(1, Math.sqrt(3e6 / (innerWidth * innerHeight))))
+  const sharpest = () => Math.min(devicePixelRatio, lite ? 1.4 : 2, Math.max(1, Math.sqrt(3e6 / (innerWidth * innerHeight))))
+  let softer = 1
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -219,6 +224,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   const resize = () => {
     W = canvas.clientWidth || innerWidth
     H = canvas.clientHeight || innerHeight
+    const ratio = sharpest() * softer
     renderer.setPixelRatio(ratio)
     renderer.setSize(W, H, false)
     composer.setPixelRatio(ratio)
@@ -327,7 +333,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   }
   const close = () => {
     park = null
-    game().set({ open: null })
+    scanner.visible = false
+    game().set({ open: null, scanning: null })
   }
   const scan = (id = game().near ?? undefined) => {
     const d = byId(id ?? null)
@@ -339,7 +346,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     scanT = 0
     scanner.scale.set(d.size[0] * 1.15, d.size[1] * 1.15, 1)
     scanSound()
-    game().set({ scanning: d.id, near: null })
+    game().set({ scanning: d.id, near: null, logbook: false })
   }
   const visit = (id: string) => {
     const d = byId(id)
@@ -367,8 +374,10 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   const down = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
     if (e.code === 'Escape') {
-      if (film >= 0) skip()
-      else if (game().open) close()
+      const field = e.target as HTMLElement
+      if (field.matches?.('input, textarea')) field.blur() // half a message is not thrown away by one key
+      else if (film >= 0) skip()
+      else if (game().open || game().scanning) close()
       else if (game().logbook) game().set({ logbook: false })
       else if (game().autopilot) cancel()
       return
@@ -386,11 +395,12 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     }
     if (e.repeat) return
     if (e.code === 'KeyE') { if (game().invite) visit(TREASURE.id); else scan() }
-    if (e.code === 'KeyL' && !game().open) game().set({ logbook: !game().logbook })
+    if (e.code === 'KeyL' && !game().open && !game().scanning) game().set({ logbook: !game().logbook })
   }
-  const up = (e: KeyboardEvent) => { keys[e.code] = false }
   const release = () => { for (const k in keys) keys[k] = false; dragging = null }
-  const pDown = (e: PointerEvent) => { dragging = e.pointerId; lastX = e.clientX; lastY = e.clientY }
+  // a Mac never reports keys let go of while Command is down
+  const up = (e: KeyboardEvent) => { keys[e.code] = false; if (e.key === 'Meta') release() }
+  const pDown = (e: PointerEvent) => { if (e.button) return; dragging = e.pointerId; lastX = e.clientX; lastY = e.clientY }
   const pMove = (e: PointerEvent) => {
     if (dragging !== e.pointerId) return
     orbitX = clamp(orbitX - (e.clientX - lastX) * 0.005, -2.6, 2.6)
@@ -834,7 +844,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     // everything found: once nobody is reading or on the way somewhere, the last chest comes up.
     // Not to someone out past the beacon, who has other things to worry about: it waits for them to come back
     const ready = treasure && !st.revealed && !trip && !st.open && !st.scanning && !st.logbook && hunt < 0 && chase < 0 && pos.z > BEACON[2] && COUNTED.every((d) => st.found.includes(d.id))
-    calmFor = ready ? calmFor + (uTime.value - sensed) : 0
+    calmFor = ready ? calmFor + Math.min(0.5, uTime.value - sensed) : 0
     sensed = uTime.value
     if (calmFor > (uTime.value - since < 14 ? 5 : 0.9)) roll()
   }
@@ -915,15 +925,18 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   }
 
   const V = new THREE.Vector3()
+  /** the gauge is only touched when its reading has changed */
+  let dial: HTMLElement | null = null, hand: Element | null = null, figure: Element | null = null, reading = '', turned = NaN
   function instruments() {
     const g = hud.gauge()
     if (g) {
+      if (g !== dial) { dial = g; hand = g.querySelector('[data-needle]'); figure = g.querySelector('[data-depth]'); reading = ''; turned = NaN }
       // with no signal the gauge has nothing to go by
       const out = game().signal === 'lost' || game().signal === 'call', wild = uTime.value * (calm ? 0.4 : 1)
-      const d = out ? 200 + 200 * Math.sin(wild * 1.7) * Math.sin(wild * 4.3 + 1) : depthOf(pos.y), n = g.querySelector<SVGElement>('[data-needle]'), t = g.querySelector('[data-depth]')
-      n?.setAttribute('transform', `rotate(${-130 + clamp(d / 400, 0, 1) * 260} 60 60)`)
+      const d = out ? 200 + 200 * Math.sin(wild * 1.7) * Math.sin(wild * 4.3 + 1) : depthOf(pos.y), at = Math.round(-1300 + clamp(d / 400, 0, 1) * 2600) / 10
+      if (at !== turned) hand?.setAttribute('transform', `rotate(${(turned = at)} 60 60)`)
       const text = out ? '– – –' : `${d} m`
-      if (t && t.textContent !== text) t.textContent = text
+      if (figure && text !== reading) figure.textContent = reading = text
     }
     const p = hud.ping()
     if (!p) return
@@ -937,7 +950,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
         show = true
         p.style.transform = `translate(${((V.x + 1) / 2) * W}px, ${clamp(((1 - V.y) / 2) * H, 120, H - 210)}px) translate(-50%, -100%)`
         const m = p.querySelector('[data-dist]')
-        if (m) m.textContent = `${Math.round(dist)} m`
+        const far = `${Math.round(dist)} m`
+        if (m && m.textContent !== far) m.textContent = far
       }
     }
     p.style.opacity = show ? '1' : '0'
@@ -1020,9 +1034,10 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     sun.position.copy(sun.target.position).add(V.set(-28, 62, 26))
     sky.position.copy(cam.position)
     sky.scale.setScalar(mega.group.visible ? 3.4 : 1) // she is longer than the backdrop is far
-    if (++n % 6 === 0 && st.phase === 'play' && !busy()) sense()
+    const sixth = ++n % 6 === 0 && st.phase === 'play'
+    if (sixth && !busy()) sense()
     instruments()
-    if (st.phase === 'play') driveSound(film >= 0 ? 0 : vel.f, dark, film >= 0 ? 0 : smoothstep(-pos.z, 256, 300))
+    if (sixth) driveSound(film >= 0 ? 0 : vel.f, dark, film >= 0 ? 0 : smoothstep(-pos.z, 256, 300))
     if (cam.position.y > -90) ripple() // no sunlight reaches further
     // shadows down here are soft and slow: thirty times a second is plenty
     if (now - shaded > 30) { shaded = now; renderer.shadowMap.needsUpdate = true }
@@ -1041,9 +1056,9 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     if (!half && tick < 12) { half = true; return calmDown() }
     if (!slow) before = avg
     slow++
-    if (slow === 4 && avg > before * 0.88) ratio = fullRatio // it bought nothing: the limit is elsewhere
+    if (slow === 4 && avg > before * 0.88) softer = 1 // it bought nothing: the limit is elsewhere
     else if (slow === 4) return
-    else ratio = fullRatio * [0.84, 0.84, 0.64][slow - 1]
+    else softer = [0.84, 0.84, 0.64][slow - 1]
     ao.enabled = !lite && (slow === 1 || slow === 4)
     plain.enabled = !ao.enabled
     resize()
@@ -1051,7 +1066,6 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   }
   beats.sort((a, b) => a - b)
   tick = clamp(beats[beats.length >> 2] ?? 16.7, 6.8, 34)
-  const fullRatio = ratio
   let before = 0
   calmDown()
   raf = requestAnimationFrame(loop)
