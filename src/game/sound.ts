@@ -4,7 +4,8 @@ import { useGame } from './store'
  *  laid over one another. Until a recording has arrived, or if it never does, a made-up sound
  *  stands in for it. */
 let ac: AudioContext | null = null
-let master: GainNode, ambient: GainNode, blast: AudioNode, motor: OscillatorNode, motorGain: GainNode, water: BiquadFilterNode
+/** `front` skips the limiter: only the bite uses it, and that was mixed to sit just under full scale */
+let master: GainNode, front: GainNode, ambient: GainNode, blast: AudioNode, motor: OscillatorNode, motorGain: GainNode, water: BiquadFilterNode
 
 /** Built while the city loads, since that takes a moment, and held silent: Start then only has to let it run. */
 export function readySound() {
@@ -24,6 +25,9 @@ export function startSound() {
   const limit = ac.createDynamicsCompressor()
   limit.threshold.value = -5; limit.knee.value = 2; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.12
   master.connect(limit).connect(ac.destination)
+  front = ac.createGain()
+  front.gain.value = useGame.getState().sound ? 1 : 0
+  front.connect(ac.destination)
   ambient = ac.createGain()
   ambient.connect(master)
   // her voice is driven until it tears
@@ -75,7 +79,7 @@ export function startSound() {
 /* ───────── recordings ───────── */
 /** beds that never stop, and how long each is before it comes round again */
 const LOOPS = { deep: 18 }
-const CLIPS = ['ping', 'song1', 'song2', 'song3', 'song4', 'groan', 'fall', 'clicks', 'bloop', 'thump', 'moan', 'rasp', 'roar', 'wail', 'ice', 'quake'] as const
+const CLIPS = ['ping', 'song1', 'song2', 'song3', 'song4', 'groan', 'fall', 'clicks', 'bloop', 'thump', 'moan', 'rasp', 'roar', 'wail', 'ice', 'quake', 'lunge', 'miss', 'rise', 'jaws'] as const
 type Clip = (typeof CLIPS)[number]
 const heard: Partial<Record<Clip, AudioBuffer>> = {}
 const beds: Partial<Record<keyof typeof LOOPS, { src: AudioBufferSourceNode; gain: GainNode }>> = {}
@@ -154,7 +158,9 @@ function company(dark: number) {
 export function setSound(on: boolean) {
   useGame.getState().set({ sound: on })
   if (on) startSound()
-  if (ac) master.gain.setTargetAtTime(on ? 0.5 : 0, ac.currentTime, 0.15)
+  if (!ac) return
+  master.gain.setTargetAtTime(on ? 0.5 : 0, ac.currentTime, 0.15)
+  front.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, 0.05)
 }
 /** `beyond`: 0 up to the habitat, 1 well past it */
 export function driveSound(speed: number, dark: number, beyond: number) {
@@ -235,21 +241,40 @@ function rush(from: number, to: number, dur: number, gain: number, delay = 0) {
 export const dash = () => { rush(1800, 120, 1.6, 0.6); play('bloop', { rate: 0.8, gain: 0.5, echo: 0.8 }); play('wail', { rate: 0.55, to: 0.4, gain: 0.3, dry: 0.5, echo: 0.8, delay: 0.1 }) }
 /** a great deal of water, rolling over you from something that has just left */
 export const wakeSound = () => { rush(60, 460, 1.3, 0.12); rush(460, 70, 3.4, 0.4, 0.9); play('quake', { rate: 0.55, gain: 0.4, dur: 4, low: 240 }); note(30, 22, 3, 0.25, 0.4) }
-/** the power goes: motor and lamps wind down, and then two slow heartbeats */
+/** your own heart, `u` 0 to 1 from uneasy to racing. Low enough to feel, with a knock on top that a laptop can play */
+export const heartbeat = (u: number, gap: number) => {
+  const level = 0.5 + 0.5 * u
+  for (const [t, k] of [[0, 1], [Math.min(0.24, gap * 0.36), 0.68]]) {
+    play('thump', { gain: 0.95 * level * k, rate: 1.6, dur: 0.3, delay: t })
+    note(62, 36, 0.2, 0.7 * level * k, t); note(150, 70, 0.075, 0.24 * level * k, t, 'triangle')
+  }
+}
+/** the power goes: motor and lamps wind down */
 export const blackout = () => {
   note(210, 28, 1.1, 0.3, 0, 'sawtooth')
   rush(1400, 60, 0.9, 0.25)
   if (ac) quiet = ac.currentTime + 25
   play('groan', { rate: 0.8, to: 0.5, gain: 0.25, dur: 2.4, echo: 0.5 })
-  for (const t of [1.1, 1.32, 1.72, 1.92]) { note(58, 34, 0.24, heard.thump ? 0.5 : 0.8, t); play('thump', { gain: 0.8, rate: 1.6, dur: 0.4, delay: t }) }
 }
 /** she hits, everything cuts out, and there is only a creak and a ringing left */
 export const crash = () => {
+  if (heard.lunge && heard.miss) { play('miss', { gain: 0.92, out: front }); return }
   play('thump', { gain: 1.3 }); play('ice', { from: 1.6, rate: 0.9, gain: 0.8, dur: 3.2, echo: 0.6 }); play('groan', { from: 6, rate: 0.75, to: 0.6, gain: 0.3, dur: 3, delay: 1.1, echo: 0.7 })
   rush(2600, 60, 0.9, 1); note(74, 26, 0.9, 0.9, 0, 'square'); note(1900, 1860, 2.4, 0.025, 0.4); if (!heard.groan) note(190, 120, 0.9, 0.06, 1.3, 'sawtooth')
 }
 /** something very large, coming up from underneath */
 export const rising = () => {
+  if (heard.rise && heard.jaws) {
+    // seals and rushing water, kept low. The recording stops 0.6 s before the bite, and the sea with it
+    play('rise', { out: front })
+    const t = ac!.currentTime
+    quiet = t + 24
+    ambient.gain.cancelScheduledValues(t)
+    ambient.gain.setTargetAtTime(0.4, t, 0.2)
+    ambient.gain.setTargetAtTime(0, t + 1.45, 0.02)
+    ambient.gain.setTargetAtTime(1, t + 6, 0.8)
+    return
+  }
   play('quake', { rate: 0.7, to: 1.5, gain: 0.9, dur: 2.3 }); play('moan', { rate: 0.22, to: 0.75, gain: 1.3, dur: 2.2, echo: 0.3 })
   note(24, 88, 2.3, heard.quake ? 0.4 : 0.7, 0, 'sawtooth'); note(36, 131, 2.2, 0.35, 0.1, 'triangle'); rush(60, 1100, 2.2, 0.35)
 }
@@ -335,6 +360,8 @@ function shriek(from: number, peak: number, to: number, dur: number, gain: numbe
 }
 /** and she is right there: everything at once, out of silence */
 export const scream = () => {
+  // killer whales over sea lions and a humpback, for exactly as long as she takes to reach you
+  if (heard.lunge && heard.miss) { play('lunge', { gain: 0.92, out: front }); return }
   if (heard.roar && heard.wail && heard.rasp) {
     // a seal's roar, a pilot whale and a humpback, each slowed until it is the size of a street
     rush(9000, 700, 0.5, 1.5)
@@ -356,7 +383,9 @@ export const scream = () => {
   for (const [f, to] of [[311, 196], [330, 205], [466, 240], [622, 300]]) note(f, to, 1.15, 0.13, 0, 'sawtooth')
   note(92, 38, 1.3, 0.6, 0, 'sawtooth')
 }
+/** the jaws, all in one recording: sea lions, killer whales and a humpback, then bones, chewing, and a heartbeat */
 export const bite = () => {
+  if (heard.rise && heard.jaws) { play('jaws', { gain: 0.92, out: front }); return }
   play('thump', { gain: 1.5 }); play('roar', { rate: 0.42, gain: 0.8, out: blast }); play('ice', { from: 1.7, rate: 0.75, gain: 1.1, dur: 3, echo: 0.6 }); play('groan', { from: 7, rate: 0.6, to: 0.35, gain: 0.4, dur: 3.5, delay: 0.5, echo: 0.6 })
   rush(3800, 90, 0.7, 1.2); note(120, 28, 1.1, 0.9, 0, 'square'); if (!heard.ice) { note(640, 180, 0.5, 0.16, 0.1, 'sawtooth'); note(420, 90, 1.3, 0.12, 0.35, 'sawtooth') }
 }
