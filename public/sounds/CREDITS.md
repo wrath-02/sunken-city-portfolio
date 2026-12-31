@@ -18,3 +18,17 @@ All of them were changed: cut, cleaned of background hiss, and in the game slowe
 | moan | [A right whale](https://www.fisheries.noaa.gov/s3/2023-04/Eugl-multisound-NOAA-PAGroup-01-right-whale-clip.mp3) | The megalodon |
 | roar | [A harbour seal](https://www.fisheries.noaa.gov/s3/2023-06/Phvi-roar-NOAA-PAGroup-01-harbor-seal-clip.wav) | The megalodon |
 | wail | [Pilot whales](https://www.fisheries.noaa.gov/s3/2023-04/Glsp-Multisound-NOAA-PAGroup-01-pilot-whale-clip.mp3) | The megalodon; the unknown creature |
+
+## The megalodon's attack
+
+`lunge`, `miss`, `rise` and `jaws` are mixes of the recordings below: cut, slowed down, layered and made louder. The low thuds under them are synthesised, and they also use `quake` and `thump` from the table above.
+
+| Recording | By | What it is in the mix |
+|---|---|---|
+| [Steller sea lions, South Marble Island](https://www.nps.gov/glba/learn/nature/marble-islands-soundscape-gallery.htm) | H. Lentfer / National Park Service | Her roar |
+| [Transient killer whales](https://www.nps.gov/glba/learn/nature/soundclips.htm) | C. Gabriele / National Park Service | Her shriek |
+| [Humpback whales: bubble-feeding, loud snaps, flipper slap](https://www.nps.gov/glba/learn/nature/soundclips.htm) | National Park Service, Glacier Bay | The growl, the jaws and the water |
+| [A harbour seal, 2020](https://www.nps.gov/glba/learn/nature/soundclips.htm) | National Park Service, Glacier Bay | Coming up from below |
+| [Grizzly bears eating a bison](https://www.nps.gov/yell/learn/photosmultimedia/grizzlysounds.htm) | Jennifer Jerrett / NPS & MSU Acoustic Atlas | Bones and chewing |
+
+The National Park Service has not endorsed this site.

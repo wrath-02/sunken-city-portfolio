@@ -14,7 +14,7 @@ import { buildAliens } from './aliens'
 import { buildLife } from './life'
 import { MEGA, buildMega } from './mega'
 import { buildSub } from './sub'
-import { bite, blackout, crash, dash, distress, driveSound, foundSound, growl, hold, burstSound, lidSound, rising, scanSound, scream, readySound, sinkAway, sonar, wakeSound, staticSound, swellSound, trembleSound } from './sound'
+import { bite, blackout, crash, dash, distress, driveSound, foundSound, growl, heartbeat, hold, burstSound, lidSound, rising, scanSound, scream, readySound, sinkAway, sonar, wakeSound, staticSound, swellSound, trembleSound } from './sound'
 import { discover, nextVessel, reveal, useGame } from './store'
 import { LINES, hush, say, vesselName, zoneLine } from './radio'
 import { fetchAhead, ground, loadReal, reflections, weather, type Fish, type Real } from './real'
@@ -420,8 +420,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   /** two eyes in the dark, a long way ahead. They need NOTICE seconds to open; from then on every
    *  metre towards them pushes them deeper, and DARE metres is all it takes. Stop, and they stop. Then
    *  the sea falls silent, the lamps begin to fail, and she is there. */
-  const FAR = 365, NOTICE = 1.1, DARE = 26, WAIT = 13, STRIKE = 5
-  let silent = false, failing = 0
+  const FAR = 365, NOTICE = 1.1, DARE = 26, WAIT = 13, STRIKE = 9
+  let silent = false, failing = 0, pulse = 0
   /** a lamp on its last charge: sinking, with a slow uneven cough. Never quick enough to be a strobe */
   const cough = (t: number) => (Math.sin(t * 2.3) + Math.sin(t * 3.7 + 1.3) > 1.15 ? 0.3 : 1) * (0.88 + 0.12 * Math.sin(t * 5.1))
   function creep(dt: number) {
@@ -429,6 +429,16 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     const hushed = !idle && (on || (strike >= 0 && strike < SHUT - 0.15))
     if (hushed !== silent) { if (hushed || strike < 0) sinkAway(hushed); silent = hushed }
     failing = lerp(failing, on || (strike >= 0 && strike < SNAP) ? 1 : 0, 1 - Math.exp(-dt * (strike >= SNAP ? 40 : 0.9)))
+  }
+  /** once she is out of sight your heart is all there is to hear, and it only gets faster. It stops dead
+   *  before she lunges, and again before she bites */
+  function pound(dt: number) {
+    const st = game(), idle = st.open || st.scanning || st.logbook, alone = strike < 0 && hunt >= 0 && leaving > 1
+    if (idle || !(alone || (strike >= 0 && strike < SHUT - 0.35) || (strike >= ABOVE + 0.75 && strike < RISE + 1.3))) { pulse = 0; return }
+    if ((pulse -= dt) > 0) return
+    const u = alone ? clamp((leaving - 1) / (STRIKE - 1), 0, 1) : 1, gap = lerp(0.7, 0.35, u)
+    pulse = gap
+    heartbeat(u, gap)
   }
   const LOST = 80, CALL = 150, LEFT = 62
   /** the attack, in seconds: lights out, eyes open far off, eyes shut, and then
@@ -476,6 +486,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     feed.uniforms.uS.value = lost * (0.85 + 0.15 * Math.sin(uTime.value * 7))
     staticSound(st.fate === 'free' && !silent ? lost : 0)
     creep(dt)
+    pound(dt)
     // nothing between you and those eyes
     const awe = hunt > 0.4 || strike >= 0
     if (awe !== st.awe) { st.set({ awe }); if (awe) hush() }
