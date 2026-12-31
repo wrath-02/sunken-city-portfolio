@@ -36,21 +36,41 @@ const slope = (f: Field, x: number, y: number, z: number, e: number, out: THREE.
 /** aged bronze: gilt where hands and currents have rubbed it, green and black in the hollows */
 const GILT = new THREE.Color('#d9a95a'), DARK = new THREE.Color('#75603f'), GREEN = new THREE.Color('#5a8478'), PIT = new THREE.Color('#1c2a26')
 
+/** Work that may stop at every `yield`, so that it can be spread over many frames. `yield true` always stops:
+ *  the browser paints a canvas only once we let go, and many of them at once would hold everything up. */
+export type Work<T = void> = Generator<true | void, T>
+/** do it all now */
+export function atOnce<T>(work: Work<T>) { for (;;) { const r = work.next(); if (r.done) return r.value } }
+/** do it a few milliseconds at a time and let the page breathe in between */
+export async function bitByBit<T>(work: Work<T>, alive: () => boolean, ms = 8): Promise<T | null> {
+  // a message comes back at once; a timer would wait, and for a whole second in a hidden tab
+  const line = new MessageChannel()
+  try {
+    while (alive()) {
+      const until = performance.now() + ms
+      for (let rest = false; !rest;) { const r = work.next(); if (r.done) return r.value; rest = r.value === true || performance.now() >= until }
+      await new Promise<void>((r) => { line.port1.onmessage = () => r(); line.port2.postMessage(0) })
+    }
+    return null
+  } finally { line.port1.close() }
+}
+
+export const sculpt = (...how: Parameters<typeof carving>) => atOnce(carving(...how))
 /** Skin a field with "surface nets": one vertex per crossed cell, pulled onto the surface. */
-export function sculpt(f: Field, lo: P3, hi: P3, step: number, fine = step * 0.5, coat?: readonly [string, string, string, string]) {
+export function* carving(f: Field, lo: P3, hi: P3, step: number, fine = step * 0.5, coat?: readonly [string, string, string, string]): Work<THREE.BufferGeometry> {
   const [gilt, dark, green, pit] = coat ? coat.map((c) => new THREE.Color(c)) : [GILT, DARK, GREEN, PIT]
   const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / step) + 1), [X, Y, Z] = n, B = 6
   const val = new Float32Array(X * Y * Z), at = (i: number, j: number, k: number) => i + X * (j + Y * k)
   const px = (i: number) => lo[0] + i * step, py = (j: number) => lo[1] + j * step, pz = (k: number) => lo[2] + k * step
   // whole blocks far from the surface are filled in one go
   const far = B * step * 0.95
-  for (let k0 = 0; k0 < Z; k0 += B) for (let j0 = 0; j0 < Y; j0 += B) for (let i0 = 0; i0 < X; i0 += B) {
+  for (let k0 = 0; k0 < Z; k0 += B) for (let j0 = 0; j0 < Y; j0 += B) { yield; for (let i0 = 0; i0 < X; i0 += B) {
     const c = f(px(i0 + B / 2), py(j0 + B / 2), pz(k0 + B / 2)), skip = Math.abs(c) > far
     for (let k = k0; k < Math.min(Z, k0 + B); k++) for (let j = j0; j < Math.min(Y, j0 + B); j++) for (let i = i0; i < Math.min(X, i0 + B); i++)
       val[at(i, j, k)] = skip ? c : f(px(i), py(j), pz(k))
-  }
+  } }
   const cell = new Int32Array(X * Y * Z).fill(-1), pos: number[] = []
-  for (let k = 0; k < Z - 1; k++) for (let j = 0; j < Y - 1; j++) for (let i = 0; i < X - 1; i++) {
+  for (let k = 0; k < Z - 1; k++) for (let j = 0; j < Y - 1; j++) { if (!j) yield; for (let i = 0; i < X - 1; i++) {
     let sx = 0, sy = 0, sz = 0, m = 0
     const edge = (ai: number, aj: number, ak: number, bi: number, bj: number, bk: number) => {
       const a = val[at(i + ai, j + aj, k + ak)], b = val[at(i + bi, j + bj, k + bk)]
@@ -63,17 +83,18 @@ export function sculpt(f: Field, lo: P3, hi: P3, step: number, fine = step * 0.5
     for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { edge(0, a, b, 1, a, b); edge(a, 0, b, a, 1, b); edge(a, b, 0, a, b, 1) }
     cell[o] = pos.length / 3
     pos.push(px(i) + (sx / m) * step, py(j) + (sy / m) * step, pz(k) + (sz / m) * step)
-  }
+  } }
   const idx: number[] = []
   const quad = (a: number, b: number, c: number, d: number, flip: boolean) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (flip) idx.push(a, c, b, a, d, c); else idx.push(a, b, c, a, c, d) }
-  for (let k = 1; k < Z - 1; k++) for (let j = 1; j < Y - 1; j++) for (let i = 1; i < X - 1; i++) {
+  for (let k = 1; k < Z - 1; k++) for (let j = 1; j < Y - 1; j++) { if (j === 1) yield; for (let i = 1; i < X - 1; i++) {
     const o = at(i, j, k), v = val[o] < 0
     if (v !== val[o + 1] < 0) quad(cell[o - X - X * Y], cell[o - X * Y], cell[o], cell[o - X], !v)
     if (v !== val[o + X] < 0) quad(cell[o - 1 - X * Y], cell[o - 1], cell[o], cell[o - X * Y], !v)
     if (v !== val[o + X * Y] < 0) quad(cell[o - 1 - X], cell[o - X], cell[o], cell[o - 1], !v)
-  }
+  } }
   const count = pos.length / 3, nor = new Float32Array(count * 3), col = new Float32Array(count * 3), g = new THREE.Vector3(), c = new THREE.Color()
   for (let i = 0; i < count; i++) {
+    if (i % 128 === 0) yield
     let x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]
     slope(f, x, y, z, fine, g)
     const d = Math.max(-step * 0.5, Math.min(step * 0.5, f(x, y, z)))

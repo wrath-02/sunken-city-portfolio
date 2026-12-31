@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { MARBLE, VERDIGRIS, coral, rock, shaft, weed } from './parts'
 import { Kit, pick, reseed, rnd } from './kit'
 import { floorAt } from './layout'
-import { scroll } from './sculpt'
+import { scroll, type Work } from './sculpt'
 import { oracle, warden } from './statues'
 import type { Solid } from './world'
 
@@ -112,7 +112,7 @@ function front(k: Kit, z: number, face: 1 | -1) {
   k.geo(new THREE.LatheGeometry([[0, 0], [0.5, 0.05], [0.3, 0.35], [0.42, 0.7], [0.18, 1.15], [0.05, 2.2], [0, 2.3]].map(([a, b]) => new THREE.Vector2(a, b)), 20), GOLD, 'metal', 0, 19.7, z)
 }
 
-export function gate(k: Kit, solids: Solid[]) {
+export function* gate(k: Kit, solids: Solid[]): Work {
   // gatehouse
   const gable = [[-9.4, FLOOR], [-9.4, 11.8], [0, 19.3], [9.4, 11.8], [9.4, FLOOR]]
   k.geo(pierced(gable, 1.7), STONE[2], 'stone', 0, 0, -1.7)
@@ -120,6 +120,7 @@ export function gate(k: Kit, solids: Solid[]) {
   k.geo(pierced([[-8.8, FLOOR], [-8.8, 13], [8.8, 13], [8.8, FLOOR]], 5.7), STONE[2], 'stone', 0, 0, BACK + 1.3)
   front(k, 0, 1)
   front(k, BACK, -1)
+  yield
   // floor of the passage and the two stairs
   k.box(12.6, FLOOR, -BACK + 3.6, STONE[1], 0, FLOOR / 2, BACK / 2 + 1, 'stone', 0.05)
   for (let i = 0; i < 6; i++) {
@@ -127,6 +128,7 @@ export function gate(k: Kit, solids: Solid[]) {
     k.box(12.6 + i * 0.7, y + 0.3, 1.5, MARBLE[i % 2 ? 1 : 2], 0, (y - 0.3) / 2, 3.4 + i * 1.25, 'stone', 0.04)
     if (i < 4) k.box(12.2, FLOOR * (1 - (i + 1) / 5) + 0.3, 0.9, MARBLE[i % 2 ? 1 : 2], 0, (FLOOR * (1 - (i + 1) / 5) - 0.3) / 2, BACK - 1.1 - i * 0.7, 'stone', 0.04)
   }
+  yield
   // domes, in tiers
   k.box(8.4, 5.4, 5.2, STONE[2], 0, 15.2, BACK / 2, 'stone', 0.1)
   dome(k, 0, 17.6, BACK / 2 - 0.1, 3.5, 3.6)
@@ -146,17 +148,16 @@ export function gate(k: Kit, solids: Solid[]) {
   for (const [x, z, face, s, who] of [[-9.4, 10, 0.98, 1.02, oracle], [9.6, 10, -0.92, 1.02, warden]] as const) {
     k.box(6, 1.5, 6, STONE[2], x, 0.5, z, 'stone', 0.14, 0, face)
     k.box(5.4, 0.5, 5.4, STONE[0], x, 1.5, z, 'stone', 0.1, 0, face)
-    k.at(x, 1.72, z, face, () => {
-      const own = new Kit()
-      who(own)
-      k.take(own, s)
-    })
+    const own = new Kit()
+    yield* who(own)
+    k.at(x, 1.72, z, face, () => k.take(own, s))
     solids.push({ x, z, hx: 2.7, hz: 2.7, top: 18 })
     const Q = Math.sign(x)
     for (const [dx, dz, r] of [[3.9, 2.6, 1.7], [4.3, -1.6, 2.1], [2.2, 3.9, 1.2], [-2.9, 3.6, 0.75], [4.9, 5, 1.4], [-3.4, -2.9, 0.6], [6.6, 1.4, 2.4]]) rock(k, x + Q * dx, floorAt(x + Q * dx, z + dz), z + dz, r, 0.8)
     for (let i = 0; i < 13; i++) { const a = rnd(6.3), d = rnd(3.5, 5.2), X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (Math.abs(X) > 5.6) coral(k, X, floorAt(X, Z) + rnd(0.6), Z, rnd(0.8, 1.7)) }
     for (let i = 0; i < 6; i++) { const X = x + Q * rnd(2.8, 5.5), Z = z + rnd(-4, 4.5); weed(k, X, floorAt(X, Z), Z, rnd(2.5, 6)) }
   }
+  yield
   // columns that once held a roof over the stair
   for (const [x, z, h, r, b] of [[-16.4, 15, 25, 1.7, 0], [16.6, 14, 25, 1.7, 0], [-15.6, 3.4, 19, 1.45, 0], [15.8, 2.6, 11, 1.45, 1]]) {
     giant(k, x, z, h, r, !!b)

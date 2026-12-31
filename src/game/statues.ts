@@ -1,5 +1,5 @@
 import { Kit } from './kit'
-import { blade, carveOut, egg, inlay, join, limb, scroll, sculpt, type Field } from './sculpt'
+import { blade, carveOut, egg, inlay, join, limb, scroll, carving, type Field, type Work } from './sculpt'
 
 /* The two colossi at the city gate. Both are modelled about twelve units tall,
  * standing on y = 0 and facing +z. */
@@ -35,27 +35,25 @@ function face(stern: number): Field {
     return d
   }
 }
-function head(k: Kit, at: V, s: number, nod: number, stern: number) {
-  k.at(0, 0, 0, 0, () => {
-    const f = face(stern), c = Math.cos(nod), n = Math.sin(nod)
-    const place = (x: number, y: number, z: number): V => [at[0] + x * s, at[1] + (y * c - z * n) * s, at[2] + (y * n + z * c) * s]
-    k.geo(sculpt(f, [-0.85, -1.75, -1.1], [0.85, 1.2, 1.15], 0.032, 0.018), '', 'metal', at[0], at[1], at[2], nod, 0, 0, s)
-    for (const q of [-1, 1]) {
-      const e = place(q * 0.25, 0.022, 0.655)
-      k.ball(0.052 * s, '#ffad3b', e[0], e[1], e[2], 'glow', 1.5, 0.5, 0.45)
-      // webbed fins where ears would be
-      for (let i = 0; i < 6; i++) {
-        const a = -0.55 + i * 0.36, l = (0.85 + 0.35 * Math.sin(i * 0.62)) * 0.95
-        const p = [0, 0.4, 0.75, 1].map((t) => place(q * (0.6 + 0.42 * l * t * (1 - t * 0.25)), -0.12 + Math.sin(a) * l * t * 0.85, -0.12 - Math.cos(a) * l * t * 0.8))
-        k.geo(blade(p, 0.1 * s, 0.03 * s, [q * 0.8, 0, 0.6], 8), '', 'metal')
-      }
+function* head(k: Kit, at: V, s: number, nod: number, stern: number): Work<(x: number, y: number, z: number) => V> {
+  const f = face(stern), c = Math.cos(nod), n = Math.sin(nod)
+  const place = (x: number, y: number, z: number): V => [at[0] + x * s, at[1] + (y * c - z * n) * s, at[2] + (y * n + z * c) * s]
+  k.geo(yield* carving(f, [-0.85, -1.75, -1.1], [0.85, 1.2, 1.15], 0.032, 0.018), '', 'metal', at[0], at[1], at[2], nod, 0, 0, s)
+  for (const q of [-1, 1]) {
+    const e = place(q * 0.25, 0.022, 0.655)
+    k.ball(0.052 * s, '#ffad3b', e[0], e[1], e[2], 'glow', 1.5, 0.5, 0.45)
+    // webbed fins where ears would be
+    for (let i = 0; i < 6; i++) {
+      const a = -0.55 + i * 0.36, l = (0.85 + 0.35 * Math.sin(i * 0.62)) * 0.95
+      const p = [0, 0.4, 0.75, 1].map((t) => place(q * (0.6 + 0.42 * l * t * (1 - t * 0.25)), -0.12 + Math.sin(a) * l * t * 0.85, -0.12 - Math.cos(a) * l * t * 0.8))
+      k.geo(blade(p, 0.1 * s, 0.03 * s, [q * 0.8, 0, 0.6], 8), '', 'metal')
     }
-  })
+  }
   return (x: number, y: number, z: number): V => { const c = Math.cos(nod), n = Math.sin(nod); return [at[0] + x * s, at[1] + (y * c - z * n) * s, at[2] + (y * n + z * c) * s] }
 }
 
 /** The Oracle: robed, crowned with two great fins, the drowned world held in both hands. */
-export function oracle(k: Kit) {
+export function* oracle(k: Kit): Work {
   const O: V = [0, 6.75, 1.62], R = 0.92
   const fingers: [V, V, V][] = []
   for (const q of [-1, 1]) for (let i = 0; i < 5; i++) {
@@ -90,7 +88,7 @@ export function oracle(k: Kit) {
     if (z > 1 && Math.abs(y - O[1]) < 1.6) for (const [a, b, c] of fingers) d = join(Math.min(limb(x, y, z, a, b, 0.13, 0.115), limb(x, y, z, b, c, 0.115, 0.06)), d, 0.05)
     return d
   }
-  k.geo(sculpt(f, [-2.9, -0.1, -2.7], [2.9, 10.9, 2.9], 0.085, 0.05), '', 'metal')
+  k.geo(yield* carving(f, [-2.9, -0.1, -2.7], [2.9, 10.9, 2.9], 0.085, 0.05), '', 'metal')
   // the world it holds: bands and a scroll of current
   k.torus(R * 1.01, 0.045, GOLD, ...O, 'metal', 1.2, 0.3, 0)
   k.torus(R * 1.01, 0.035, GOLD, ...O, 'metal', 1.75, -0.5, 0)
@@ -98,18 +96,20 @@ export function oracle(k: Kit) {
   const F: V = [0, 0, -1]
   for (const q of [-1, 1] as const) {
     const S: V = [-q, 0, 0]
+    yield
     inlay(k, f, Array.from({ length: 22 }, (_, i) => [q * (0.44 + i * 0.014), 5.6 - i * 0.26, 4]), F, 0.055, GOLD)
     for (let i = 0; i < 4; i++) inlay(k, f, scroll(q * (1.12 + i * 0.1), 5.0 - i * 1.28, 0.46 + i * 0.06, 2.1, q, 1.57, (u, v) => [u, v, 4]), F, 0.045, GOLD)
     for (let i = 0; i < 4; i++) inlay(k, f, scroll(-0.75, 7.4 - i * 1.75, 0.66 + i * 0.07, 2.2, i % 2 ? 1 : -1, 1.57, (u, v) => [q * 4, v, u]), S, 0.055, GOLD)
   }
   for (let i = 0; i < 4; i++) inlay(k, f, scroll(0, 4.7 - i * 1.2, 0.33, 1.7, i % 2 ? 1 : -1, 1.57, (u, v) => [u, v, 4]), F, 0.04, GOLD)
   for (let i = 0; i < 4; i++) inlay(k, f, scroll(0, 7.9 - i * 1.85, 0.72 + i * 0.05, 2.4, i % 2 ? 1 : -1, i % 2 ? -1.57 : 1.57, (u, v) => [u, v, -5]), [0, 0, 1], 0.06, GOLD)
+  yield
   // stiff collar of fins behind the neck
   for (let i = 0; i < 13; i++) {
     const a = -1.25 + (i / 12) * 2.5 + Math.PI / 2, l = 1.25 + 0.3 * Math.cos((i - 6) * 0.35)
     k.geo(blade([[Math.cos(a) * 0.85, 9.95, -0.35 - Math.abs(Math.sin(a)) * 0.2], [Math.cos(a) * 1.25, 10.2 + Math.sin(a) * 0.35, -0.75], [Math.cos(a) * (0.9 + l), 10.1 + Math.sin(a) * l * 0.95, -0.8]], 0.17, 0.05, [0, 0.3, 1], 8), '', 'metal')
   }
-  const on = head(k, [0, 11.45, 0.18], 0.86, 0.2, 1)
+  const on = yield* head(k, [0, 11.45, 0.18], 0.86, 0.2, 1)
   // diadem and the two tall fins that sweep up and back from it
   k.tube(Array.from({ length: 25 }, (_, i) => { const a = (i / 24) * 6.283; return on(Math.cos(a) * 0.68, 0.46 + 0.1 * Math.sin(a), -0.12 + Math.sin(a) * 0.86) }), 0.075, GOLD, 'metal', 48)
   k.geo(blade([on(0, 0.36, 0.82), on(0, 0.95, 0.86), on(0, 1.55, 0.62)], 0.16, 0.08, [0, 0, 1], 8, 0.8), '', 'metal')
@@ -120,7 +120,7 @@ export function oracle(k: Kit) {
 }
 
 /** The Warden: a crested giant in scrollwork armour, leaning on a trident. */
-export function warden(k: Kit) {
+export function* warden(k: Kit): Work {
   const G: V = [-2.75, 8.25, 1.55]
   const f: Field = (x, y, z) => {
     const ax = Math.abs(x), th = Math.atan2(z, x)
@@ -163,13 +163,14 @@ export function warden(k: Kit) {
     if (y < 9.2 && ax > 0.4 && y > 3.6) d -= 0.018 * Math.abs(Math.sin(y * 7) * Math.cos(th * 9))
     return d
   }
-  k.geo(sculpt(f, [-3.4, -0.1, -2.8], [3.3, 11, 2.3], 0.085, 0.05), '', 'metal')
+  k.geo(yield* carving(f, [-3.4, -0.1, -2.8], [3.3, 11, 2.3], 0.085, 0.05), '', 'metal')
   const line = (pts: number[][], way: V, r = 0.055) => inlay(k, f, pts, way, r, GOLD)
   const F: V = [0, 0, -1], B: V = [0, 0, 1]
   // breastplate: one great whorl, with a wave running out of it to each shoulder
   line(scroll(0, 8.72, 0.5, 2.6, 1, 1.57, (u, v) => [u, v, 4]), F, 0.065)
   for (const q of [-1, 1] as const) {
     const S: V = [-q, 0, 0]
+    yield
     line(Array.from({ length: 16 }, (_, i) => [q * (0.42 + i * 0.075), 9.0 + Math.sin(i * 0.28) * 0.5, 4]), F, 0.05)
     line(Array.from({ length: 16 }, (_, i) => [q * (0.5 + i * 0.05), 8.6 - Math.sin(i * 0.21) * 0.55, 4]), F, 0.05)
     line(scroll(q * 0.45, 7.55, 0.32, 1.8, q, 1.57, (u, v) => [u, v, 4]), F, 0.045)
@@ -182,6 +183,7 @@ export function warden(k: Kit) {
     // the cloak is one long rolling wave
     for (let i = 0; i < 5; i++) {
       const y = 8.1 - i * 1.62, r = 0.74 + i * 0.05
+      yield
       line(scroll(q * (0.74 + i * 0.07), y, r * 0.88, 2.4, i % 2 ? 1 : -1, i % 2 ? -1.57 : 1.57, (u, v) => [u, v, -5]), B, 0.065)
       if (i) line(scroll(-1.0 - i * 0.04, y + 0.5, r * 0.78, 2.2, i % 2 ? -1 : 1, i % 2 ? 1.57 : -1.57, (u, v) => [q * 5, v, u]), S, 0.06)
     }
@@ -201,7 +203,7 @@ export function warden(k: Kit) {
     k.tube([[G[0], 12.95, G[2]], [G[0] + q * 0.55, 12.95, G[2]], [G[0] + q * 0.86, 13.35, G[2]], [G[0] + q * 0.82, 14, G[2]]], 0.1, GOLD, 'metal', 16)
     k.geo(blade([[G[0] + q * 0.82, 13.9, G[2]], [G[0] + q * 0.76, 14.5, G[2]], [G[0] + q * 0.84, 15.2, G[2]]], 0.2, 0.1, [0, 0, 1], 10, 0.7), '', 'metal')
   }
-  const on = head(k, [0, 11.55, 0.22], 0.86, 0.24, 1.5)
+  const on = yield* head(k, [0, 11.55, 0.22], 0.86, 0.24, 1.5)
   // war helm: browband, cheek guards, and a crest of blades down the middle
   k.tube(Array.from({ length: 25 }, (_, i) => { const a = (i / 24) * 6.283; return on(Math.cos(a) * 0.69, 0.44 + 0.08 * Math.sin(a), -0.12 + Math.sin(a) * 0.87) }), 0.085, GOLD, 'metal', 48)
   for (const q of [-1, 1]) {

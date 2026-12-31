@@ -11,6 +11,7 @@ import { farBed, outer } from './outer'
 import { abyss, plain } from './abyss'
 import { BERTH, chest, galleon, perch } from './galleon'
 import { gate } from './gate'
+import { atOnce, bitByBit, type Work } from './sculpt'
 import { seabedMaterial, shipSolids } from './real'
 import { flat } from './surface'
 import { picture } from './warm'
@@ -45,11 +46,12 @@ export interface World {
 
 const upper = (s: string) => s.toUpperCase()
 
-function avenue(k: Kit, solids: Solid[]) {
+function* avenue(k: Kit, solids: Solid[]): Work {
   for (let z = 22; z > -58; z -= 2.1)
     for (let x = -2; x < 3; x++)
       if (rnd() < 0.88) k.box(1.96, 0.26, 2, pick(MARBLE), x * 2.05, rnd(-0.07, 0.04), z, 'stone', 0.06, rnd(-0.02, 0.02), rnd(-0.03, 0.03), rnd(-0.02, 0.02))
-  DISCOVERIES.filter((d) => d.kind === 'skill').forEach((d, i) => {
+  yield
+  for (const [i, d] of DISCOVERIES.filter((d) => d.kind === 'skill').entries()) {
     const [x, , z] = d.at, s = Math.sign(x), skill = skills.find((q) => q.id === d.ref)!
     k.at(x, 0, z, d.face, () => {
       k.box(4.7, 0.5, 2.4, MARBLE[1], 0, 0.25, 0, 'stone', 0.06)
@@ -73,7 +75,8 @@ function avenue(k: Kit, solids: Solid[]) {
       rotunda(k, X, y, z - 1, 3.2, i % 3 ? 4.6 : 6, i % 8 < 2)
       solids.push({ x: X, z: z - 1, hx: 4.2, hz: 4.2, top: y + 11 })
     }
-  })
+    yield true
+  }
   // runs of architrave still bridging columns
   for (const s of [-1, 1]) for (const r of [0, 3]) k.box(1.3, 0.8, TABLET_GAP + 0.4, MARBLE[1], s * 11.6, 9.1, -17.4 - (r + 0.5) * TABLET_GAP, 'stone', 0.06)
   fallen(k, 11, 0.1, -9, 0.5)
@@ -491,13 +494,13 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
   const group = new THREE.Group(), solids: Solid[] = [], spots: Spot[] = [], wilds: Spot[] = []
   let rings: THREE.Object3D[] = [], first = new THREE.Object3D(), ribs = new THREE.Object3D(), far = new THREE.Object3D()
   const simple = new Kit()
-  const zone = (fn: (k: Kit) => void, built = OLD) => () => { const k = new Kit(); if (!built) k.wild = wilds; fn(k); group.add(k.build(24)) }
+  const zone = (fn: (k: Kit) => void | Work, built = OLD) => function* (): Work { const k = new Kit(); if (!built) k.wild = wilds; const more = fn(k); if (more) yield* more; yield; group.add(k.build(24)) }
   const beaconLamp = new THREE.MeshBasicMaterial({ color: '#ff5a36' })
   const wreckLamp = new THREE.PointLight('#ffb866', 0, 24, 1.3)
   wreckLamp.position.set(WRECK[0] - 0.9, WRECK[1] + 2.2, WRECK[2] + 1.6)
   LAMPS.length = 0
   LAMPS.push(wreckLamp)
-  const steps = [
+  const steps: (() => void | Work)[] = [
     () => void group.add(sand(lite)),
     zone((k) => gate(k, solids)),
     zone((k) => avenue(k, solids)),
@@ -518,7 +521,9 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
     () => void group.add(far = outer(solids, wilds, beaconLamp)),
   ]
   for (let i = 0; i < steps.length; i++) {
-    steps[i]()
+    const work = steps[i]()
+    if (work) await bitByBit(work, alive)
+    if (!alive()) return null
     onProgress((i + 1) / steps.length)
     await new Promise((r) => setTimeout(r))
     if (!alive()) return null
@@ -531,9 +536,9 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
   glow.position.set(BEACON[0] - 3, BEACON[1] + 15, BEACON[2] + 12)
   LAMPS.push(glow)
   return { group, solids, rings, beaconLamp, wreckLamp, lamps: LAMPS, spots, wild: wilds, first, ribs, landmarks: [far], simple: simple.group,
-    spare: (ship) => zone((k) => {
+    spare: (ship) => atOnce(zone((k) => {
       if (ship) wreck(k, [], false)
       for (const s of ship ? spots : wilds) if (s.kind === 'rock') rock(k, s.x, s.y, s.z, s.s, s.tall); else if (s.kind === 'weed') weed(k, s.x, s.y, s.z, s.s); else if (s.kind === 'coral') coral(k, s.x, s.y, s.z, s.s, s.glow)
-    }, true)(),
+    }, true)()),
   }
 }
