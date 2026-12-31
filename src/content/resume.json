@@ -6,26 +6,95 @@
   "headings": {
     "summary": "Summary",
     "experience": "Experience",
-    "skills": "Skills",
     "projects": "Projects",
+    "skills": "Technical Skills",
     "education": "Education",
     "achievements": "Achievements"
   },
-  "summary": "Software Development Engineer building end-to-end — from React and React Native interfaces down to Node and Flask services, REST APIs, and the databases behind them. Strong CS fundamentals, equally at home on the front and the back.",
+  "summary": "Software Development Engineer working across web and mobile: React and React Native interfaces, Node.js and Python services, REST APIs, and the databases behind them.",
+  "website": "website",
+  "cgpa": "CGPA",
+  "experience": [
+    {
+      "role": "Software Development Engineer 1",
+      "company": "Baazi Games",
+      "duration": "Jul 2025 – Present",
+      "location": "New Delhi, India",
+      "points": [
+        "Developed and shipped 10+ features across web and mobile applications, including subscriptions, rewards, transaction history, and live leaderboards.",
+        "Worked on migrating web and mobile application integrations from legacy PHP APIs to Node.js REST APIs, and removing approximately 9,500 lines of unused code.",
+        "Developed 25+ responsive screens across 3 production React Native applications using reusable components, reducing UI bug reports by 30% and cross-platform inconsistencies by 50%.",
+        "Implemented localization across 14+ languages by integrating server events, error codes, dynamic variables, and translated messages through a shared TypeScript package.",
+        "Developed backend services using Python (Flask, FastAPI) and Node.js (Express) to coordinate automated testing bots over WebSockets and HTTP, with session state and execution logs stored in MongoDB.",
+        "Built automated end-to-end testing workflows using Selenium, PyAutoGUI, and vision-based LLM integration to simulate concurrent user sessions, reducing manual QA effort by 50%."
+      ]
+    },
+    {
+      "role": "Development Intern",
+      "company": "Steel Authority of India Limited (SAIL)",
+      "duration": "May 2025 – Jun 2025",
+      "location": "New Delhi, India",
+      "points": [
+        "Developed a web application for bill processing with user authentication and document upload functionality.",
+        "Built a document extraction pipeline using Tesseract OCR and Poppler to extract amounts, dates, vendor information, and document types from uploaded images and PDF files.",
+        "Achieved 85% extraction accuracy, reducing manual data entry through automated document processing."
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "kaido",
+      "title": "Kaido – AI Code Editor for macOS and Windows",
+      "technologies": ["Rust", "GPUI", "Claude Code"],
+      "points": [
+        "Contributing to the development and maintenance of a free, open-source desktop code editor with Claude Code integration, based on Zed.",
+        "Developed a Spotify player within the editor’s status bar, allowing music playback without opening the Spotify desktop application, and added one-click installation of VS Code color themes from the Open VSX registry.",
+        "Worked on the product website and desktop releases for macOS and Windows, including update checks and release maintenance."
+      ]
+    },
+    {
+      "id": "doc-fusion",
+      "title": "DocFusion – AI Research Summarization Platform",
+      "technologies": ["Python", "Milvus", "Gemini API", "LlamaParse", "Sentence Transformers"],
+      "points": [
+        "Developed a platform that processes multiple research PDFs and generates structured, two-column LaTeX documents, reducing manual literature review time by 70%.",
+        "Implemented a semantic search pipeline using Milvus and 1024-dimensional embeddings across four fields per document section, using HNSW indexes for sub-second retrieval.",
+        "Integrated document parsing and AI-based processing to extract relevant information and generate structured research summaries."
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "label": "Programming Languages",
+      "list": ["Java", "Python", "JavaScript", "TypeScript", "SQL"]
+    },
+    {
+      "label": "Frontend Development",
+      "list": ["React", "React Native", "Next.js", "Tailwind CSS", "MobX", "Zustand", "Three.js"]
+    },
+    {
+      "label": "Backend Development",
+      "list": ["Node.js", "Express.js", "Flask", "FastAPI", "REST APIs", "WebSockets"]
+    },
+    {
+      "label": "Databases and Cloud",
+      "list": ["MySQL", "PostgreSQL", "MongoDB", "Milvus", "AWS (S3, DynamoDB)", "Firebase"]
+    },
+    {
+      "label": "AI and LLM Tools",
+      "list": ["Claude Code", "Prompt Engineering", "LLM Integration", "RAG"]
+    }
+  ],
   "education": {
-    "degree": "B.Tech, Computer Science",
-    "school": "G.L Bajaj Institute of Technology & Management",
+    "degree": "Bachelor of Technology in Computer Science and Engineering",
+    "school": "G.L. Bajaj Institute of Technology and Management",
     "location": "Greater Noida, India",
-    "duration": "2022 — 2026"
+    "duration": "Sep 2022 – Jun 2026",
+    "cgpa": "9/10"
   },
   "achievements": [
-    "Amazon MLSS 2025 — selected nationwide",
-    "Knight @LeetCode 1877 · top 5.44% globally"
-  ],
-  "groups": {
-    "core": "Languages & Core",
-    "mobile": "Mobile",
-    "backend": "Backend & Data",
-    "tooling": "Tooling"
-  }
+    "LeetCode: Knight (1877+), ranked in the top 5.44% globally",
+    "Codeforces: Pupil (1213+)",
+    "Amazon ML Summer School 2025: Selected among candidates nationwide"
+  ]
 }

@@ -9,7 +9,7 @@ Edit these files and save; nothing else needs to change.
 | `ui.json` | Buttons, prompts, the title screen, the logbook, the panels, the contact form, the log of K-129 |
 | `profile.json`, `about.json` | Name, role, links, résumé address, the text in the habitat |
 | `skills.json`, `projects.json`, `experience.json` | The tablets, chests and temple doors. A new entry gets its own place in the city |
-| `resume.json` | Headings and longer wording of the plain page at `/recruiter` |
+| `resume.json` | Everything on the plain page at `/recruiter`. Keep it in step with the résumé PDF |
 | `page.json` | Search results, link previews, and the page for visitors without JavaScript |
 
 - Words in braces, like `{name}` or `{depth}`, are filled in by the game. Keep them, anywhere in the sentence.
