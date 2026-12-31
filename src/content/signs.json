@@ -1,0 +1,83 @@
+{
+  "vessel": {
+    "prefix": "K-",
+    "first": 129
+  },
+  "lastLine": {
+    "title": "LAST LINE OF EXPLORATION",
+    "sub": "NOT EXPLORED PAST THIS POINT"
+  },
+  "warnings": [
+    ["NO SIGNAL", "PAST THIS DEPTH"],
+    ["NO SIG_N_AL", "T_URN BA_CK"],
+    ["IT HEARS", "THE MOTOR"]
+  ],
+  "beacon": {
+    "title": "CONTACT",
+    "sub": "CHANNEL OPEN"
+  },
+  "plaques": [
+    {
+      "title": "Amazon ML Summer School",
+      "sub": "2025, SELECTED NATIONWIDE"
+    },
+    {
+      "title": "LeetCode 1877",
+      "sub": "650+ SOLVED, TOP 5.44% GLOBALLY"
+    }
+  ],
+  "screens": {
+    "status": "main   0 errors   UTF-8",
+    "files": ["src", "  api", "  auth", "  rooms", "  socket", "  store", "tests", "schema", "readme"],
+    "left": {
+      "file": "socket.ts",
+      "lines": [
+        "import { Server } from 'socket.io'",
+        "import { rooms } from './rooms'",
+        "",
+        "const io = new Server(http, { pingTimeout: 8000 })",
+        "",
+        "io.on('connection', async (socket) => {",
+        "  const user = await verify(socket.handshake.auth)",
+        "  if (!user) return socket.disconnect()",
+        "",
+        "  socket.on('join', async (id) => {",
+        "    const room = await rooms.find(id)",
+        "    if (room.players.length > 7) return",
+        "    room.players.push(user)",
+        "    socket.to(id).emit('joined', user.name)",
+        "    await room.save()",
+        "  })",
+        "",
+        "  socket.on('move', (m) => relay(socket, m))",
+        "  socket.on('disconnect', () => leave(user))",
+        "})"
+      ]
+    },
+    "right": {
+      "file": "Lobby.tsx",
+      "lines": [
+        "import { useEffect, useState } from 'react'",
+        "import { api } from '../api'",
+        "",
+        "export function Lobby({ id }: Props) {",
+        "  const [room, setRoom] = useState<Room>()",
+        "",
+        "  useEffect(() => {",
+        "    const stop = api.watch(id, setRoom)",
+        "    return stop",
+        "  }, [id])",
+        "",
+        "  if (!room) return <Skeleton rows={4} />",
+        "",
+        "  return (",
+        "    <section className='lobby'>",
+        "      <h2>{room.title}</h2>",
+        "      {room.players.map((p) => (",
+        "        <Seat key={p.id} player={p} />",
+        "      ))}",
+        "    </section>"
+      ]
+    }
+  }
+}

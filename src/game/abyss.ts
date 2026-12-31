@@ -1,5 +1,8 @@
 import * as THREE from 'three'
-import { DISPLAY, Kit, TEXT, canvasTexture, fit, rnd } from './kit'
+import { LOST, signs } from '../content'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { Kit, STENCIL, burn, canvasTexture, rnd } from './kit'
+import { lettered, stencil } from './sign'
 import { BRONZE, rock } from './parts'
 import { EDGE, WRECK, floorAt } from './layout'
 import type { Solid } from './world'
@@ -12,32 +15,13 @@ const RUST = new THREE.Color('#4a2415'), ENAMEL = new THREE.Color('#b27c1c'), DA
  *  has flaked off and only its ghost is left. */
 function notice(k: Kit, lines: string[], x: number, z: number, ry: number, drop: number, lamp: THREE.Material) {
   const W = 8.4, H = 4.2, y = floorAt(x, z) - 0.3
-  const face = canvasTexture(1260, 630, (g, w, h) => {
-    g.fillStyle = '#d9a02a'; g.fillRect(0, 0, w, h)
-    g.strokeStyle = '#231a10'; g.lineWidth = 16; g.strokeRect(26, 26, w - 52, h - 52)
-    g.textBaseline = 'middle'; g.textAlign = 'left'
-    lines.forEach((l, i) => {
-      const plain = l.replace(/_/g, ''), cy = (h * (i + 0.5 + (lines.length === 2 ? 0.12 : 0) * (i ? -1 : 1))) / lines.length
-      fit(g, plain, w * 0.84, i ? 170 : 250, i ? TEXT : DISPLAY, i ? '800' : '')
-      let cx = (w - g.measureText(plain).width) / 2
-      for (let c = 0; c < l.length; c++) {
-        const gone = l[c] === '_'
-        if (gone) c++
-        g.fillStyle = gone ? 'rgba(60,36,14,.16)' : '#231a10'
-        g.fillText(l[c], cx, cy + (gone ? 0 : rnd(-3, 3)))
-        cx += g.measureText(l[c]).width
-      }
-    })
-    // rust creeping in from the edges, and runs below it
-    for (let i = 0; i < 240; i++) {
-      const e = rnd(), px = e < 0.5 ? rnd(w) : rnd() < 0.5 ? rnd(70) : w - rnd(70), py = e < 0.5 ? (rnd() < 0.5 ? rnd(60) : h - rnd(60)) : rnd(h), r = rnd(6, 60)
-      const q = g.createRadialGradient(px, py, 0, px, py, r)
-      q.addColorStop(0, `rgba(74,34,14,${rnd(0.3, 0.8)})`); q.addColorStop(1, 'rgba(74,34,14,0)')
-      g.fillStyle = q; g.fillRect(px - r, py - r, r * 2, r * 2)
-      if (i % 5 === 0) { g.fillStyle = `rgba(74,34,14,${rnd(0.1, 0.35)})`; g.fillRect(px, py, rnd(2, 8), rnd(40, 200)) }
-    }
-  })
-  const mat = new THREE.MeshStandardMaterial({ map: face, roughness: 0.6, emissive: '#fff', emissiveMap: face, emissiveIntensity: 0.16 })
+  // draws the old lettering took, so the rocks stay put
+  burn(lines === signs.warnings[0] ? 1608 : lines === signs.warnings[2] ? 1601 : 1598)
+  const words = stencil(W, H, 120, (w, h) => lines.map((l, i) => ({
+    text: l.replace(/_/g, ''), gone: [...l].flatMap((c, j) => (c === '_' ? [j - l.slice(0, j).split('_').length + 1] : [])),
+    x: w / 2, y: h * (i ? 0.7 : 0.33), size: h * 0.4, max: w * 0.82, font: STENCIL, weight: '800', track: 0.03,
+  })), { frame: 0.03, bolts: [[0.04, 0.07], [0.96, 0.07], [0.04, 0.93], [0.96, 0.93]] })
+  const mat = lettered(words, { kind: 'enamel', w: W, h: H, col: '#a8791f', second: '#17110b', glow: 0.17 })
   const crack = [...Array(9)].map((_, i) => [Math.sin(i * 2.6 + x) * 0.38 + (i % 2 ? 0.22 : -0.16), (H * i) / 8] as [number, number])
   const piece = (side: 1 | -1, rot: number, dx: number, dy: number) => {
     const s = new THREE.Shape()
@@ -118,8 +102,8 @@ export function firstSub(k: Kit) {
   }
   const plate = canvasTexture(800, 190, (g, w, h) => {
     g.fillStyle = '#a8741f'; g.fillRect(0, 0, w, h)
-    g.font = `130px ${DISPLAY}`; g.textAlign = 'center'; g.fillStyle = '#4d1d12'
-    g.fillText('K-129', w / 2, 142, 760)
+    g.font = `800 130px ${STENCIL}`; g.textAlign = 'center'; g.fillStyle = '#4d1d12'
+    g.fillText(LOST, w / 2, 142, 760)
     for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(60,30,14,${rnd(0.1, 0.5)})`; g.beginPath(); g.arc(rnd(w), rnd(h), rnd(2, 16), 0, 7); g.fill() }
   })
   // stern: tower, fin and name, its torn mouth turned towards you
@@ -159,17 +143,14 @@ export function firstSub(k: Kit) {
  *  buoys running from wall to wall. */
 function lastLine(k: Kit, solids: Solid[], lamp: THREE.Material) {
   const Z = EDGE, W = 21, H = 6.4, y = floorAt(0, Z), foot = y + 14
-  const face = canvasTexture(1680, 512, (g, w, h) => {
-    g.fillStyle = '#e3a92c'; g.fillRect(0, 0, w, h)
-    g.save(); g.beginPath(); g.rect(0, 0, w, 58); g.rect(0, h - 58, w, 58); g.clip()
-    g.fillStyle = '#1d1710'
-    for (let x = -h; x < w + h; x += 92) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 46, h); g.lineTo(x + 46 + h, 0); g.lineTo(x + h, 0); g.fill() }
-    g.restore()
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1d1710'
-    fit(g, 'LAST LINE OF EXPLORATION', w * 0.92, 190, DISPLAY); g.fillText('LAST LINE OF EXPLORATION', w / 2, h * 0.4)
-    fit(g, 'NOT EXPLORED PAST THIS POINT', w * 0.8, 104, TEXT, '800'); g.fillText('NOT EXPLORED PAST THIS POINT', w / 2, h * 0.7)
-    for (let i = 0; i < 120; i++) { const x = rnd(w), q = rnd() < 0.5 ? rnd(46) : h - rnd(46); g.fillStyle = `rgba(84,42,16,${rnd(0.08, 0.34)})`; g.beginPath(); g.ellipse(x, q, rnd(4, 26), rnd(3, 12), 0, 0, 7); g.fill(); if (i % 4 === 0) g.fillRect(x, q, rnd(2, 5), rnd(20, 90)) }
-  })
+  burn(780)
+  // five sheets of steel, bolted to a frame and painted where they hang
+  const SHEETS = 5, w = W - 0.3, h = H - 0.3, bolts: [number, number][] = []
+  for (let i = 0; i < SHEETS; i++) for (const u of [0.05, 0.5, 0.95]) for (const v of [0.035, 0.965]) bolts.push([(i + u) / SHEETS, v])
+  const words = stencil(w, h, 104, (a, b) => [
+    { text: signs.lastLine.title, x: a / 2, y: b * 0.405, size: b * 0.34, max: a * 0.9, font: STENCIL, weight: '800', track: 0.05 },
+    // { text: signs.lastLine.sub, x: a / 2, y: b * 0.7, size: b * 0.18, max: a * 0.74, font: STENCIL, weight: '800', track: 0.09 },
+  ], { hazard: 0.115, bolts, seams: [0.2, 0.4, 0.6, 0.8] })
   for (const s of [-1, 1]) {
     const x = s * (W / 2 + 1.6), b = floorAt(x, Z)
     k.box(4.2, 1.6, 4.2, '#77796c', x, b + 0.4, Z, 'stone', 0.12)
@@ -183,7 +164,28 @@ function lastLine(k: Kit, solids: Solid[], lamp: THREE.Material) {
   for (const h of [foot + H + 0.7, foot - 0.4]) k.box(W + 4, 0.4, 0.5, '#8a6a34', 0, h, Z, 'metal', 0.06)
   for (const x of [-8, 0, 8]) k.box(0.3, H + 1, 0.4, '#8a6a34', x, foot + H / 2, Z - 0.3, 'metal', 0.05)
   k.box(W, H, 0.3, '#5a3a1c', 0, foot + H / 2, Z, 'metal', 0.06)
-  k.panel(W - 0.3, H - 0.3, face, 0, foot + H / 2, Z + 0.18, { glow: 0.42 })
+  const sheets: THREE.BufferGeometry[] = []
+  for (let i = 0; i < SHEETS; i++) {
+    const sw = w / SHEETS, g = new THREE.PlaneGeometry(sw - 0.05, h, 26, 34), p = g.attributes.position, uv = g.attributes.uv
+    // something has leaned on them since: dents, a bulge between the bolts, one corner prised up
+    const dents = [0, 1, 2].map((j) => [Math.sin(i * 7.3 + j * 2.1) * sw * 0.36, Math.sin(i * 3.7 + j * 4.4) * h * 0.34, 0.45 + 0.4 * Math.abs(Math.sin(i + j * 5)), 0.05 + 0.06 * Math.abs(Math.cos(i * 2 + j))])
+    for (let v = 0; v < p.count; v++) {
+      const x = p.getX(v), y = p.getY(v)
+      let z = 0.09 + 0.05 * Math.sin((x / sw + 0.5) * Math.PI * 2 + i) * Math.cos((y / h) * Math.PI)
+      for (const [dx, dy, r, d] of dents) z -= d * Math.exp(-((x - dx) ** 2 + (y - dy) ** 2) / (r * r))
+      if (i === SHEETS - 1) z += 0.5 * Math.max(0, (x / sw + 0.5) * 0.9 - (y / h + 0.5) * 1.6 - 0.28) ** 1.4
+      uv.setX(v, (i + 0.5 + x / sw) / SHEETS)
+      p.setZ(v, Math.max(0.01, z))
+    }
+    g.computeVertexNormals()
+    sheets.push(g.rotateZ(Math.sin(i * 5.1) * 0.004).translate((i + 0.5) * sw - w / 2, foot + H / 2 + Math.sin(i * 2.9) * 0.035, Z + 0.16))
+  }
+  const skin = new THREE.Mesh(mergeGeometries(sheets), lettered(words, { kind: 'enamel', w, h, col: '#c18a1f', second: '#15100b', glow: 0.5, lamps: 3 }))
+  skin.receiveShadow = skin.castShadow = true
+  k.group.add(skin)
+  for (const [u, v] of bolts) k.cyl(0.085, 0.085, 0.1, '#6b5232', (u - 0.5) * w, foot + H / 2 + (v - 0.5) * h, Z + 0.3, 'metal', Math.PI / 2, 0, u * 40, 6)
+  for (const y of [foot + 0.02, foot + H - 0.02]) k.box(W + 0.1, 0.16, 0.42, '#6e5024', 0, y, Z + 0.08, 'metal', 0.03)
+  for (const x of [-W / 2, W / 2]) k.box(0.16, H + 0.1, 0.42, '#6e5024', x, foot + H / 2, Z + 0.08, 'metal', 0.03)
   for (const x of [-7, 0, 7]) { k.tube([[x, foot + H + 0.8, Z + 0.2], [x, foot + H + 1.5, Z + 1], [x, foot + H + 1.2, Z + 1.7]], 0.08, '#8a6a34', 'metal', 10); k.cyl(0.2, 0.5, 0.5, '#8a6a34', x, foot + H + 1.05, Z + 1.75, 'metal', 0.5); k.ball(0.26, '#ffd9a0', x, foot + H + 0.85, Z + 1.7, 'lit') }
   solids.push({ x: 0, z: Z, hx: W / 2 + 1.6, hz: 0.6, top: foot + H + 1, low: foot })
   // the line itself: buoys on a chain, either side of the opening
@@ -206,7 +208,7 @@ export function abyss(k: Kit, solids: Solid[], lamp: THREE.Material) {
   lastLine(k, solids, lamp)
   // further out, what is left of the older warnings
   const old: [string[], number, number, number, number][] = [
-    [['NO SIGNAL', 'PAST THIS DEPTH'], -7, EDGE - 92, 0.24, 0.75], [['NO SIG_N_AL', 'T_URN BA_CK'], 9, EDGE - 114, -0.32, 1.1], [['IT HEARS', 'THE MOTOR'], -8.5, EDGE - 136, 0.4, 0.35],
+    [signs.warnings[0], -7, EDGE - 92, 0.24, 0.75], [signs.warnings[1], 9, EDGE - 114, -0.32, 1.1], [signs.warnings[2], -8.5, EDGE - 136, 0.4, 0.35],
   ]
   for (const [lines, x, z, ry, drop] of old) { notice(k, lines, x, z, ry, drop, lamp); solids.push({ x, z, hx: 4.6, hz: 1.6, top: floorAt(x, z) + 7.6 }) }
   const carcass = new Kit()

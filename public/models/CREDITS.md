@@ -69,6 +69,18 @@ The models in this folder were made by other people and are used under the licen
 | amphora | [1970.16 Neck Amphora](https://sketchfab.com/3d-models/0bb2525bdd734bf69d5a7b2b051928ad) | Cleveland Museum of Art |
 | marble | [marble_rock_02](https://polyhaven.com/a/marble_rock_02) | Poly Haven |
 | patina | [rusty_metal_04](https://polyhaven.com/a/rusty_metal_04) | Poly Haven |
+| desk | [metal_office_desk](https://polyhaven.com/a/metal_office_desk) | Poly Haven |
+| chair | [mid_century_lounge_chair](https://polyhaven.com/a/mid_century_lounge_chair) | Poly Haven |
+| shelf | [wooden_bookshelf_worn](https://polyhaven.com/a/wooden_bookshelf_worn) | Poly Haven |
+| books | [book_encyclopedia_set_01](https://polyhaven.com/a/book_encyclopedia_set_01) | Poly Haven |
+| plant | [potted_plant_01](https://polyhaven.com/a/potted_plant_01) | Poly Haven |
+| plantB | [potted_plant_02](https://polyhaven.com/a/potted_plant_02) | Poly Haven |
+| desklamp | [industrial_pipe_lamp](https://polyhaven.com/a/industrial_pipe_lamp) | Poly Haven |
+| globe | [modern_ceiling_lamp_01](https://polyhaven.com/a/modern_ceiling_lamp_01) | Poly Haven |
+| scope | [vintage_spacecraft_instrument](https://polyhaven.com/a/vintage_spacecraft_instrument) | Poly Haven |
+| enamel | [rusty_metal_02](https://polyhaven.com/a/rusty_metal_02) | Poly Haven |
+| floor-* | [wood_floor_worn](https://polyhaven.com/a/wood_floor_worn) | Poly Haven |
+| rug-n | [quatrefoil_jacquard_fabric](https://polyhaven.com/a/quatrefoil_jacquard_fabric) | Poly Haven |
 
 `far` holds simplified copies of the corals and stones above, shown at a distance.
 

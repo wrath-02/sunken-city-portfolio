@@ -1,8 +1,9 @@
 import * as THREE from 'three'
+import { LOST } from '../content'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
-import { DISPLAY, Kit, canvasTexture, uTime } from './kit'
+import { STENCIL, Kit, canvasTexture, uTime } from './kit'
 import { BRONZE, subBody } from './parts'
 import { WRECK, floorAt } from './layout'
 import { MEGA, type buildMega } from './mega'
@@ -354,8 +355,8 @@ function firstBoat(lib: Record<string, Part[]>, tooth: THREE.Mesh, uRust: { valu
   }
   const plate = canvasTexture(800, 190, (g, w, h) => {
     g.fillStyle = '#d49a28'; g.fillRect(0, 0, w, h)
-    g.font = `130px ${DISPLAY}`; g.textAlign = 'center'; g.fillStyle = '#7d1f12'
-    g.fillText('K-129', w / 2, 142, 760)
+    g.font = `800 130px ${STENCIL}`; g.textAlign = 'center'; g.fillStyle = '#7d1f12'
+    g.fillText(LOST, w / 2, 142, 760)
   })
   /** crush it: buckled where it was bitten, dented further along */
   const dents: [P3, number, number][] = [[[1, 0.3, 1.5], 0.8, 0.3], [[-0.9, 0.7, 1.1], 0.7, 0.26], [[0.2, -1.1, 1], 0.8, 0.25], [[0.7, 0.8, -1.4], 0.6, 0.22], [[-1, -0.1, -1.3], 0.7, 0.34]]

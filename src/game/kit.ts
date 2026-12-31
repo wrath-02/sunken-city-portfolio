@@ -11,7 +11,10 @@ export const rnd = (a = 1, b?: number) => {
   const r = seed / 2147483647
   return b === undefined ? r * a : a + r * (b - a)
 }
+export const mark = () => seed
 export const reseed = (n: number) => { seed = n }
+/** pass over as many draws as something used to take, so that everything after it stays where it was */
+export const burn = (n: number) => { while (n--) seed = (seed * 16807) % 2147483647 }
 export const pick = <T,>(a: T[]): T => a[Math.floor(rnd(a.length))]
 
 /** `?old` shows the city as it was before real models and photographed surfaces, for comparison */
@@ -22,6 +25,8 @@ export const uTime = { value: 0 }
 
 export const DISPLAY = '"Marcellus SC"'
 export const TEXT = '"Alegreya Sans"'
+/** for what a crew paints on its own steel */
+export const STENCIL = '"Big Shoulders Stencil Text"'
 
 export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) {
   const c = document.createElement('canvas')
@@ -99,8 +104,9 @@ export type Mat = 'stone' | 'plain' | 'metal' | 'paint' | 'glass' | 'lit' | 'glo
 type Mats = Record<Mat, THREE.Material>
 let mats: Mats | null = null
 /** what wet surfaces reflect down here; set before the first call */
-let sea: THREE.Texture | null = null
-export const reflect = (t: THREE.Texture) => { sea = t }
+let water: THREE.Texture | null = null
+export const sea = () => water
+export const reflect = (t: THREE.Texture) => { water = t }
 export function materials(): Mats {
   if (mats) return mats
   const weathered = canvasTexture(1024, 1024, (g, w, h) => {
@@ -160,7 +166,7 @@ export function materials(): Mats {
   })
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping
   seed = keep
-  const worn: typeof aged = OLD ? (m) => m : (m, kind) => { m.envMap = sea; m.envMapIntensity = kind === 'metal' ? 1.5 : 0.35; return aged(m, kind) }
+  const worn: typeof aged = OLD ? (m) => m : (m, kind) => { m.envMap = water; m.envMapIntensity = kind === 'metal' ? 1.5 : 0.35; return aged(m, kind) }
   mats = {
     stone: worn(underwater(new THREE.MeshStandardMaterial({ vertexColors: true, map: weathered, roughness: 0.9 })), 'stone'),
     wood: underwater(new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, bumpMap: grain, bumpScale: 3, roughness: 0.92 })),
@@ -191,7 +197,8 @@ interface PanelOpts { rx?: number; ry?: number; rz?: number; glow?: number }
 /** Static-geometry batcher: everything of one material becomes one draw call. */
 export class Kit {
   private parts: Partial<Record<Mat, THREE.BufferGeometry[]>> = {}
-  private m = new THREE.Matrix4()
+  /** where things are being put just now */
+  m = new THREE.Matrix4()
   readonly group = new THREE.Group()
   /** when set, rocks and plants are not built here but noted down for the real ones */
   wild?: Spot[]

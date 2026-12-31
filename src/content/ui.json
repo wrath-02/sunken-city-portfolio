@@ -1,0 +1,152 @@
+{
+  "places": {
+    "hero": {
+      "name": "City gate",
+      "holds": "Start"
+    },
+    "skills": {
+      "name": "Avenue of tablets",
+      "holds": "Skills"
+    },
+    "projects": {
+      "name": "The shipwreck",
+      "holds": "Projects"
+    },
+    "experience": {
+      "name": "The temple",
+      "holds": "Experience"
+    },
+    "about": {
+      "name": "The habitat",
+      "holds": "About"
+    },
+    "contact": {
+      "name": "The beacon",
+      "holds": "Contact"
+    }
+  },
+  "finds": {
+    "about": {
+      "title": "About Anshul",
+      "prompt": "Look inside the habitat"
+    },
+    "contact": {
+      "title": "Send a message",
+      "prompt": "Transmit from the beacon"
+    },
+    "zyrex": {
+      "title": "Unknown creature",
+      "prompt": "Scan… whatever that is"
+    },
+    "wreck": {
+      "prompt": "Read what is left of its log"
+    },
+    "skill": {
+      "prompt": "Scan the {name} tablet"
+    },
+    "project": {
+      "prompt": "Open the {name} chest"
+    },
+    "job": {
+      "prompt": "Open the {name} door"
+    },
+    "treasure": {
+      "prompt": "Open the new chest"
+    }
+  },
+  "header": {
+    "zones": "Dive to",
+    "logbook": "Logbook",
+    "soundOn": "Sound on",
+    "soundOff": "Sound off",
+    "hurry": "In a hurry?",
+    "resume": "Read the résumé"
+  },
+  "title": {
+    "intro": "I’m a software development engineer. My skills, projects and work history are lying around a lost city. Take the submarine down and find them.",
+    "start": "Start the dive",
+    "loading": "Filling the tanks {percent}%",
+    "touchHelp": "Left thumb steers. Drag anywhere else to look around.",
+    "stopped": "The 3D city stopped: this device’s graphics gave out. Reload the page to dive again; what you found is saved.",
+    "unsupported": "This browser could not start the 3D city.",
+    "plainPage": "Everything in it is also on one plain page."
+  },
+  "keys": {
+    "steer": "Drive and turn",
+    "up": "Up",
+    "down": "Down",
+    "scan": "Scan",
+    "space": "Space"
+  },
+  "play": {
+    "canvas": "A sunken marble city, explored by submarine",
+    "gauge": "Depth gauge",
+    "signalWeak": "Signal weak",
+    "signalLost": "No signal",
+    "unknownSignal": "Unknown signal",
+    "scanning": "Scanning {name}",
+    "autopilot": "Autopilot on. Take the wheel",
+    "newChest": "Go to the new chest",
+    "eaten": "Eaten at {depth} metres"
+  },
+  "film": {
+    "label": "A new chest comes up beside the shipwreck",
+    "title": "Sunken City",
+    "sub": "The last project is the one you are in",
+    "skip": "Skip"
+  },
+  "logbook": {
+    "title": "Logbook",
+    "intro": "Pick a line and the submarine takes you there.",
+    "scanned": "Scanned",
+    "notScanned": "Not scanned yet",
+    "credits": "Who made the ship, the reef and the fish"
+  },
+  "panel": {
+    "close": "Close",
+    "closeLabel": "Close and go back to the dive",
+    "previous": "Previous",
+    "next": "Next",
+    "count": "{i} of {total}",
+    "level": "Level {level} out of 100",
+    "usedIn": "Where I used it",
+    "myGithub": "My GitHub",
+    "source": "Source code",
+    "website": "Website",
+    "education": "Education",
+    "achievements": "Achievements",
+    "interests": "Interests",
+    "resumePdf": "Résumé (PDF)",
+    "categories": {
+      "core": "Core",
+      "mobile": "Mobile",
+      "backend": "Backend and data",
+      "tooling": "Tooling"
+    }
+  },
+  "contact": {
+    "intro": "It goes straight to my inbox.",
+    "name": "Name",
+    "email": "Email",
+    "message": "Message",
+    "send": "Send message",
+    "sending": "Sending…",
+    "sent": "Message sent. Thanks, I’ll reply by email.",
+    "failed": "That did not send. Please email me at {email}.",
+    "elsewhere": "Or find me here",
+    "github": "GitHub",
+    "linkedin": "LinkedIn",
+    "mail": "Email",
+    "mailSubject": "Portfolio: new message from the beacon",
+    "mailFrom": "Portfolio"
+  },
+  "wreckLog": {
+    "sub": "Last entries in the log.",
+    "entries": [
+      "“350 m. Passed a notice telling us to turn back. Lost the surface a minute later. Carrying on.”",
+      "“385 m. Something just moved beyond the floodlights. Massive. No... impossibly massive. It passed alongside us, but we never saw where it began or where it ended.”",
+      "“Switched the motor off so it cannot hear us. It has stopped too.”",
+      "“Mayday... Mayday... If anyone finds this, DO NOT CO...........”"
+    ]
+  }
+}

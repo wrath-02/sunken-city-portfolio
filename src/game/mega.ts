@@ -1,6 +1,7 @@
 import * as THREE from 'three'
+import { LOST } from '../content'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { DISPLAY, canvasTexture, uTime } from './kit'
+import { STENCIL, canvasTexture, uTime } from './kit'
 
 /** How much bigger than the sub-swallowing minimum she is: about 500 metres. */
 export const MEGA = 9.6
@@ -383,8 +384,8 @@ export function buildMega() {
   for (const [k, v] of [['aJaw', RIGHT], ['aKind', WET]] as const) scrap.setAttribute(k, new THREE.BufferAttribute(new Float32Array(scrap.attributes.position.count).fill(v), 1))
   const plate = canvasTexture(640, 190, (g, w, h) => {
     g.fillStyle = '#c98f22'; g.fillRect(0, 0, w, h)
-    g.fillStyle = '#6b2418'; g.textAlign = 'center'; g.font = `112px ${DISPLAY}`
-    g.fillText('K-129', w / 2, 132, 590)
+    g.fillStyle = '#6b2418'; g.textAlign = 'center'; g.font = `800 112px ${STENCIL}`
+    g.fillText(LOST, w / 2, 132, 590)
     for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(60,34,16,${0.1 + (i % 5) * 0.08})`; g.beginPath(); g.arc((i * 97) % w, (i * 61) % h, 3 + (i % 9), 0, 7); g.fill() }
   })
   mesh(scrap, bend(new THREE.MeshStandardMaterial({ map: plate, roughness: 0.7, side: THREE.DoubleSide })))

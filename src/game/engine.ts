@@ -7,8 +7,8 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { N8AOPass } from 'n8ao'
 import type { ZoneId } from './layout'
-import { OLD, reflect, ripples, DISPLAY, TEXT, uTime } from './kit'
-import { BEACON, COUNTED, DISCOVERIES, EDGE, MARKS, ROUTE, TREASURE, WRECK, ZONES, byId, ceilingAt, depthOf, floorAt, type Discovery, type Vec3 } from './layout'
+import { OLD, reflect, ripples, DISPLAY, STENCIL, TEXT, uTime } from './kit'
+import { BEACON, COUNTED, DISCOVERIES, EDGE, FAR_END, MARKS, PLAIN, ROUTE, TREASURE, WRECK, ZONES, baseFloor, byId, ceilingAt, depthOf, floorAt, roam, type Discovery, type Vec3 } from './layout'
 import { touchInput } from './input'
 import { buildAliens } from './aliens'
 import { buildLife } from './life'
@@ -17,6 +17,7 @@ import { buildSub } from './sub'
 import { bite, blackout, crash, dash, distress, driveSound, foundSound, growl, heartbeat, hold, burstSound, lidSound, rising, scanSound, scream, readySound, sinkAway, sonar, wakeSound, staticSound, swellSound, trembleSound } from './sound'
 import { discover, nextVessel, reveal, useGame } from './store'
 import { LINES, hush, say, vesselName, zoneLine } from './radio'
+import { furnish } from './room'
 import { fetchAhead, ground, loadReal, reflections, weather, type Fish, type Real } from './real'
 import { goEasy } from './surface'
 import { carcass } from './relics'
@@ -74,7 +75,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   requestAnimationFrame(listen)
 
   await Promise.race([
-    Promise.all([document.fonts.load(`40px ${DISPLAY}`), document.fonts.load(`800 40px ${TEXT}`), document.fonts.load(`700 40px ${TEXT}`)]).catch(() => {}), // a blocked font is not worth the city
+    Promise.all([document.fonts.load(`40px ${DISPLAY}`), document.fonts.load(`800 40px ${TEXT}`), document.fonts.load(`700 40px ${TEXT}`), document.fonts.load(`800 40px ${STENCIL}`)]).catch(() => {}), // a blocked font is not worth the city
     new Promise((r) => setTimeout(r, 3500)),
   ])
   if (!alive()) return null
@@ -319,7 +320,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     if (nodes.length > 1 && pos.distanceTo(nodes[1]) < nodes[0].distanceTo(nodes[1]) + 1) nodes.shift()
     if (nodes.length > 1 && target.distanceTo(nodes[nodes.length - 2]) < nodes[nodes.length - 1].distanceTo(nodes[nodes.length - 2]) + 1) nodes.pop()
     // coming back from past the beacon: go around it, not through it
-    if (pos.z < BEACON[2] + 8 && target.z > pos.z && b < ROUTE.length) nodes.unshift(...(pos.z < EDGE - 90 ? [new THREE.Vector3(0, -76, EDGE - 155), new THREE.Vector3(0, -73.5, EDGE - 20)].filter((p) => p.z > pos.z + 6) : []), new THREE.Vector3(-8, -70, BEACON[2] + 2))
+    if (pos.z < BEACON[2] + 8 && target.z > pos.z && b < ROUTE.length) nodes.unshift(...(pos.z < EDGE - 24 ? [new THREE.Vector3(0, -80, PLAIN - 14), new THREE.Vector3(0, -76, EDGE - 155), new THREE.Vector3(0, -73.5, EDGE - 20)].filter((p, i) => p.z > pos.z + 6 && (i || Math.abs(pos.x) > 20)) : []), new THREE.Vector3(-8, -70, BEACON[2] + 2))
     const pts = [pos.clone(), ...nodes.filter((p) => p.distanceTo(pos) > 3 && p.distanceTo(target) > 3), target.clone()]
     if (pts.length === 2 && pos.distanceTo(target) < 0.5) { heading = h; then?.(); return }
     const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal')
@@ -430,7 +431,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   /** two eyes in the dark, a long way ahead. They need NOTICE seconds to open; from then on every
    *  metre towards them pushes them deeper, and DARE metres is all it takes. Stop, and they stop. Then
    *  the sea falls silent, the lamps begin to fail, and she is there. */
-  const FAR = 365, NOTICE = 1.1, DARE = 26, WAIT = 13, STRIKE = 9
+  const FAR = 365, NOTICE = 1.1, DARE = 26, WAIT = 13, STRIKE = 16
   let silent = false, failing = 0, pulse = 0
   /** a lamp on its last charge: sinking, with a slow uneven cough. Never quick enough to be a strobe */
   const cough = (t: number) => (Math.sin(t * 2.3) + Math.sin(t * 3.7 + 1.3) > 1.15 ? 0.3 : 1) * (0.88 + 0.12 * Math.sin(t * 5.1))
@@ -462,7 +463,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   /** the second shot: straight up out of the deep, around the sub */
   function below(was: number) {
     const up = smoothstep(strike, RISE, BITE), snap = smoothstep(strike, BITE, GONE - 0.08)
-    if (was < ABOVE + 0.2 && strike >= ABOVE + 0.2) say(LINES.missed, true)
+    // if (was < ABOVE + 0.2 && strike >= ABOVE + 0.2) say(LINES.missed, true)
     if (was < RISE && strike >= RISE) rising()
     if (was < BITE && strike >= BITE) { hush(); bite(); fright = calm ? 0 : 2.2 }
     heading += 0.0035
@@ -520,7 +521,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
           say(LINES.wreck, true)
         } else if (seenWreck >= 0) seenWreck += dt
         // the wreck left well behind, or gone past without stopping, or far too long out here
-        if (hunt < 0 && away > LEFT && (seenWreck >= 0 || pos.z < WRECK[2] || edge > 150)) {
+        if (hunt < 0 && away > LEFT && (seenWreck >= 0 || pos.z < WRECK[2] || (edge > 240 && pos.z < PLAIN))) {
           hunt = 0
           leaving = -1
           sunk = sinking = 0
@@ -536,14 +537,15 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
       if (hunt < 0 || st.open || st.scanning || st.logbook) return
       const was = hunt
       hunt += dt
-      if (sunk < 0.05 && was < 4.3 && hunt >= 4.3 && edge > 0) say(LINES.pass, true)
+      // right after the blink, whatever you are doing: at full speed the eyes are gone two seconds later
+      if (was < 1.9 && hunt >= 1.9) say(LINES.pass, true)
       if (leaving >= 0) leaving += dt
       else {
         // something that heavy is slow to start and slow to stop
         const push = hunt < NOTICE ? 0 : hunt > WAIT ? 0.5 : Math.max(0, vel.f) / DARE, old = sunk
         sinking = lerp(sinking, push, 1 - Math.exp(-dt * 2.6))
         sunk = Math.min(1, sunk + sinking * dt)
-        if (old < 0.3 && sunk >= 0.3) say(LINES.flee, true)
+        // if (old < 0.3 && sunk >= 0.3) say(LINES.flee, true)
         if (old < 0.4 && sunk >= 0.4) { wakeSound(); if (!calm) wake.stir(pos, facing) }
         if (sunk >= 1) leaving = 0
       }
@@ -555,7 +557,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
       mega.group.rotation.set(0.2 * sunk, facing + 0.05 * sway + 0.6 * sunk ** 1.4, 0.04 * Math.sin(hunt * 0.5) - 0.1 * sunk, 'YXZ')
       mega.uGape.value = 0.12
       // they open, and blink once. The dark takes the smile first, then one eye, then the other
-      eyes = smoothstep(hunt, 0.1, 0.8) * (1 - smoothstep(hunt, 3.6, 3.72) * (1 - smoothstep(hunt, 3.85, 4.05))) * (1 - 0.72 * smoothstep(sunk, 0.12, 0.8))
+      eyes = smoothstep(hunt, 0.1, 0.8) * (1 - smoothstep(hunt, 1.4, 1.52) * (1 - smoothstep(hunt, 1.65, 1.85))) * (1 - 0.72 * smoothstep(sunk, 0.12, 0.8))
       grin = 0.042 * smoothstep(hunt, 0.5, 1.3) * (1 - smoothstep(sunk, 0.05, 0.48))
       if (leaving > STRIKE && out && !trip && pos.distanceTo(wreck) > LEFT - 12) {
         strike = 0
@@ -573,6 +575,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
 
     const was = strike
     strike += dt
+    for (const o of world.landmarks) o.visible = strike < 0.8 || strike >= CUT || st.fate !== 'taken'
     mega.uHaze.value = 0.3
     if (st.fate === 'taken') {
       if (was < CUT && strike >= CUT) {
@@ -589,7 +592,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
       heading = turnTo(heading, 0, k)
       vel.f *= 0.94; vel.turn *= 0.9; vel.up *= 0.9
       if (strike < SNAP) {
-        pos.x = lerp(pos.x, clamp(pos.x, -6, 6), k)
+        if (pos.z > PLAIN - 40) pos.x = lerp(pos.x, clamp(pos.x, -6, 6), k)
         pos.y = lerp(pos.y, Math.max(pos.y, floorAt(pos.x, pos.z) + 18), k)
       }
       const near = strike >= SNAP, a = clamp((strike - SNAP) / (CUT + 0.08 - SNAP), 0, 1)
@@ -615,6 +618,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     const n = nextVessel()
     rename(vesselName(n))
     strike = hunt = seenWreck = -1
+    for (const o of world.landmarks) o.visible = true
     edge = lost = dread = 0
     fright = 0
     life.calm()
@@ -664,8 +668,9 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     const r = free && chase < 0 && veer <= 0 ? clamp(axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight') - touchInput.x, -1, 1) : 0
     const u = free ? clamp(axis('Space', 'Space', 'KeyQ', 'KeyQ') + touchInput.lift, -1, 1) : 0
     const e = 1 - Math.exp(-dt * 1.4)
-    // the motor dies away well past the wreck, so nobody meets an invisible wall
-    const power = Math.cos(heading) > 0 ? 1 - 0.85 * smoothstep(-pos.z, -WRECK[2] + 130, -WRECK[2] + 180) : 1
+    // out on the plain the current gets stronger towards the rim, so nobody meets an invisible wall
+    const rim = pos.z < PLAIN - 20 ? Math.max(smoothstep(FAR_END + 45 - pos.z, 0, 45) * Math.cos(heading), smoothstep(Math.abs(pos.x) - roam(pos.z), -40, 0) * -Math.sin(heading) * Math.sign(pos.x)) * Math.sign(f) : 0
+    const power = 1 - 0.7 * clamp(rim, 0, 1)
     vel.f += ((f < 0 ? f * 5 : f * 12) * power - vel.f) * e
     vel.turn += (r * 1.05 - vel.turn) * Math.min(1, e * 2)
     vel.up += (u * 6 - vel.up) * Math.min(1, e * 1.6)
@@ -682,8 +687,9 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     }
     const y = pos.y + vel.up * dt
     // the edge of the map: canyon walls too high to climb, and open water on every side
-    const inside = (px: number, pz: number) => Math.abs(px) < 40 && pz < 34 && pz > WRECK[2] - 200 && floorAt(px, pz) + 1.9 < ceilingAt(pz) + 1
-    const was = inside(pos.x, pos.z), okX = !was || inside(x, pos.z), okZ = !was || inside(pos.x, z)
+    const over = (px: number, pz: number) => Math.max(0, Math.abs(px) - roam(pz)) + Math.max(0, pz - 34) + Math.max(0, FAR_END - pz) + Math.max(0, floorAt(px, pz) - baseFloor(pz) - 11)
+    // one axis after the other, so a corner cannot be cut; whoever is outside can only come back in
+    const okX = over(x, pos.z) <= over(pos.x, pos.z), side = okX ? x : pos.x, okZ = over(side, z) <= over(side, pos.z)
     pushing = okX && okZ ? Math.max(0, pushing - dt) : pushing + dt
     if (pushing > 0.5 && veer <= 0 && hunt < 0) {
       veer = 2.6
@@ -693,7 +699,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     if (veer > 0) {
       // back towards the middle, and on the way you were already going
       veer -= dt
-      const on = pos.z > 20 ? 1 : pos.z < WRECK[2] - 170 ? -1 : Math.cos(heading) >= 0 ? 1 : -1
+      const on = pos.z > 20 ? 1 : pos.z < FAR_END + 60 ? -1 : Math.cos(heading) >= 0 ? 1 : -1
       heading = turnTo(heading, Math.atan2(pos.x / 14, on), 1 - Math.exp(-dt * 2.2))
     }
     if ((stuck || !blocked(x, pos.y, pos.z)) && okX) pos.x = x
@@ -704,7 +710,12 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     else vel.up = 0
     // ride up over the seabed, and stop short of the surface
     const low = floorAt(pos.x, pos.z) + 1.9
-    if (pos.y < low) { pos.y = lerp(pos.y, low, 1 - Math.exp(-dt * 9)); vel.up = Math.max(0, vel.up) }
+    if (pos.y < low) {
+      // a wall costs her speed; an ordinary slope does not
+      vel.f *= Math.exp(-dt * 6 * Math.max(0, low - pos.y - 0.5))
+      pos.y = Math.max(low - 0.9, lerp(pos.y, low, 1 - Math.exp(-dt * 13)))
+      vel.up = Math.max(0, vel.up)
+    }
     const high = ceilingAt(pos.z)
     if (pos.y > high) { pos.y = lerp(pos.y, high, 1 - Math.exp(-dt * 5)); vel.up = Math.min(0, vel.up) }
   }
@@ -963,12 +974,22 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   /** how often this screen refreshes; the running frame time, and the share of frames that came late */
   let tick = 16.7, avg = 16, late = 0
   /** every second refresh only; how far the picture has been simplified */
-  let half = false, slow = 0
+  let half = false, slow = 0, beaten = 0
+  const gaps: number[] = []
+  /** 105 pictures a second and up: here half of them is still 52 or more */
+  const FAST = 9.5
   /** background loading still going on */
   let loading = !OLD
   const calmDown = () => { settled = performance.now(); late = 0; avg = half ? tick * 2 : tick }
   function loop(now: number) {
     raf = requestAnimationFrame(loop)
+    // the first guess at the refresh rate was made while the page was loading, and a window can move to another screen
+    if (beaten && slow < 9 && gaps.push(now - beaten) === 60) {
+      const real = clamp(gaps.sort((a, b) => a - b)[15], 6.8, 16.7)
+      gaps.length = 0
+      if (real < tick * 0.75 || (tick < 16 && real > tick * 1.3)) { tick = real; half = tick < FAST; calmDown() }
+    }
+    beaten = now
     if (half && now - last < tick * 1.5) return
     const raw = now - last, dt = Math.min(0.05, raw / 1000)
     last = now
@@ -1045,9 +1066,9 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     if (raw < 200) pace(now, raw)
   }
 
-  /** Even steps look smoother than fast ones that stumble. So a quick screen this machine
-   *  cannot fill is given every second refresh; only if that is still too much is the
-   *  picture made simpler, and put back if that did not help. */
+  /** Even steps look smoother than fast ones that stumble. So a quick screen is given every
+   *  second refresh from the first frame on; only if that is still too much is the picture
+   *  made simpler, and put back if that did not help. */
   function pace(now: number, raw: number) {
     const aim = half ? tick * 2 : tick
     avg += (raw - avg) * 0.03
@@ -1066,6 +1087,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   }
   beats.sort((a, b) => a - b)
   tick = clamp(beats[beats.length >> 2] ?? 16.7, 6.8, 34)
+  half = tick < FAST
   let before = 0
   calmDown()
   raf = requestAnimationFrame(loop)
@@ -1079,8 +1101,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     life.stock(f)
   }
   const here = () => !gone && alive()
-  let nearby = () => {}
-  const near = new Promise<void>((r) => { nearby = r })
+  let nearby = () => {}, settledIn = () => {}
+  const near = new Promise<void>((r) => { nearby = r }), whole = new Promise<void>((r) => { settledIn = r })
   const rest = async () => {
     const r = await loadReal(renderer, warm, scene, cam, world.spots, world.wild, world.solids, lite, here, env, stock, (tend) => { planted = true; garden = tend; survey() })
     real = r
@@ -1089,11 +1111,12 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     survey()
     // one after the other: together they would crowd out the game
     await weather(sub, r.env, warm).catch((e) => console.warn('the hull stays clean', e))
+    await furnish(r.parts, env, lite).then(async (g) => { await warm(g); if (gone) return; scene.add(g); world.simple.visible = false }).catch((e) => console.warn('the habitat keeps its plain furniture', e))
     nearby()
     // what waits past the last line; its own stand-ins stay if this part fails
     await loadDeep(renderer, warm, lite, here, r, mega, world.group, world.first, world.solids, life.hatch).then((d) => { deep = d }).catch((e) => console.warn('the deep did not load', e))
     // and what lives there, and died there
-    await carcass(r.parts, env, world.solids).then(async (m) => { await warm(m); if (gone) return; scene.add(m); world.ribs.visible = false; survey() }).catch((e) => console.warn('the whale did not load', e))
+    await carcass(r.parts, env, world.solids).then(async (m) => { await warm(m); if (gone) return; scene.add(m); world.landmarks.push(m); world.ribs.visible = false; survey() }).catch((e) => console.warn('the whale did not load', e))
     await Promise.all((['crab', 'isopod', 'ray', 'eel'] as const).map(r.parts)).then(async ([crab, isopod, ray, eel]) => { if (gone) return; aliens.hatch({ crab, isopod, ray, eel }, env); await warm(aliens.group) }).catch((e) => console.warn('nothing hatched', e))
   }
   /** the last chest, ready under the sand */
@@ -1108,16 +1131,18 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     world.lamps.push(t.lamp)
     treasure = t
   }
-  if (OLD) { nearby(); void hide() }
+  if (OLD) { nearby(); settledIn(); void hide() }
   else rest()
     .catch((e) => { console.warn('models did not load', e); if (gone) return; if (!planted) world.spare(false); world.spare(true); survey() })
     .then(hide).catch((e) => console.warn('no last chest', e))
-    .finally(() => { nearby(); loading = false; calmDown() })
+    .finally(() => { nearby(); settledIn(); loading = false; calmDown() })
 
   // a quick connection has the city furnished in a few seconds: better one short wait than things popping up
-  // on the way. On a slow one the dive starts anyway. What lives further down follows during play
+  // on the way, and with it everything further down, so that nothing is left to build while you steer. On a slow
+  // one the dive starts anyway and the rest follows during play
   const patience = setInterval(() => game().phase === 'loading' && game().set({ progress: Math.min(0.97, game().progress + 0.004) }), 120)
-  await Promise.race([near, new Promise((r) => setTimeout(r, 6000))])
+  const within = (p: Promise<void>, ms: number) => Promise.race([p.then(() => true), new Promise<boolean>((r) => setTimeout(r, ms, false))])
+  if (await within(near, 6000)) await within(whole, 5000)
   clearInterval(patience)
 
   const engine: Engine = {

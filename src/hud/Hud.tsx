@@ -1,10 +1,11 @@
 import type { RefObject } from 'react'
+import { fill, ui, vesselName, vex } from '../content'
 import { profile } from '../data/profile'
 import type { Engine } from '../game/engine'
 import { COUNTED, TREASURE, ZONES, byId } from '../game/layout'
 import { setSound, startSound } from '../game/sound'
 import { useGame } from '../game/store'
-import { breakUp, vesselName } from '../game/radio'
+import { breakUp } from '../game/radio'
 import Entry from './Entry'
 import { Coach, Others, Steer } from './Keys'
 import Logbook from './Logbook'
@@ -23,7 +24,7 @@ export default function Hud({ engine, ping, gauge }: Props) {
         <>
           <Ping refEl={ping} />
           <Gauge refEl={gauge} />
-          <div className="nosignal" role="status">{signal === 'weak' ? 'Signal weak' : signal !== 'ok' && 'No signal'}</div>
+          <div className="nosignal" role="status">{signal === 'weak' ? ui.play.signalWeak : signal !== 'ok' && ui.play.signalLost}</div>
           <Swallowed />
           <Film engine={engine} />
           <Radio />
@@ -48,7 +49,7 @@ function Header({ engine }: { engine: Engine | null }) {
         <span>{profile.role}</span>
       </div>
       {phase === 'play' && engine && (
-        <nav className="zones" aria-label="Dive to">
+        <nav className="zones" aria-label={ui.header.zones}>
           {ZONES.map((z) => (
             <button key={z.id} aria-current={z.id === zone ? 'location' : undefined} onClick={() => engine.travel(z.id)}>
               {z.holds}
@@ -59,14 +60,14 @@ function Header({ engine }: { engine: Engine | null }) {
       <div className="tools">
         {phase === 'play' && (
           <button className="key" aria-expanded={logbook} onClick={() => { engine?.close(); set({ logbook: !logbook }) }}>
-            Logbook <em>{count}/{COUNTED.length}</em>
+            {ui.header.logbook} <em>{count}/{COUNTED.length}</em>
           </button>
         )}
         <button className="key" aria-pressed={sound} onClick={() => setSound(!sound)}>
-          Sound {sound ? 'on' : 'off'}
+          {sound ? ui.header.soundOn : ui.header.soundOff}
         </button>
         <a className="key yellow" href="/recruiter">
-          <span className="wide">In a hurry? </span>Read the résumé
+          <span className="wide">{ui.header.hurry} </span>{ui.header.resume}
         </a>
       </div>
     </header>
@@ -84,22 +85,22 @@ function Title({ engine }: { engine: Engine | null }) {
     return (
       <section className="title">
         <h1>{profile.name}</h1>
-        <p>{engine ? 'The 3D city stopped: this device’s graphics gave out. Reload the page to dive again; what you found is saved. ' : 'This browser could not start the 3D city. '}Everything in it is also on one plain page.</p>
-        <div className="row"><a className="key yellow big" href="/recruiter">Read the résumé</a></div>
+        <p>{engine ? ui.title.stopped : ui.title.unsupported} {ui.title.plainPage}</p>
+        <div className="row"><a className="key yellow big" href="/recruiter">{ui.header.resume}</a></div>
       </section>
     )
   return (
     <section className="title">
       <h1>{profile.name}</h1>
-      <p>I’m a software development engineer. My skills, projects and work history are lying around a lost city. Take the submarine down and find them.</p>
+      <p>{ui.title.intro}</p>
       <div className="row">
         {!touch && <Steer />}
         <button className="key yellow big" disabled={!engine} onClick={begin}>
-          {engine ? 'Start the dive' : `Filling the tanks ${Math.round(progress * 100)}%`}
+          {engine ? ui.title.start : fill(ui.title.loading, { percent: Math.round(progress * 100) })}
         </button>
         {!touch && <Others />}
       </div>
-      {touch && <p className="help">Left thumb steers. Drag anywhere else to look around.</p>}
+      {touch && <p className="help">{ui.title.touchHelp}</p>}
     </section>
   )
 }
@@ -110,7 +111,7 @@ function Ping({ refEl }: { refEl: RefObject<HTMLDivElement> }) {
   if (signal !== 'ok')
     return (
       <div className="ping" ref={refEl} data-zone={signal === 'call' ? 'wreck' : ''} aria-hidden>
-        {signal === 'call' && <><b>Unknown signal</b><span><i data-dist /></span></>}
+        {signal === 'call' && <><b>{ui.play.unknownSignal}</b><span><i data-dist /></span></>}
       </div>
     )
   return (
@@ -122,7 +123,7 @@ function Ping({ refEl }: { refEl: RefObject<HTMLDivElement> }) {
 
 function Gauge({ refEl }: { refEl: RefObject<HTMLDivElement> }) {
   return (
-    <div className="gauge" ref={refEl} role="img" aria-label="Depth gauge">
+    <div className="gauge" ref={refEl} role="img" aria-label={ui.play.gauge}>
       <svg viewBox="0 0 120 120">
         <circle cx="60" cy="60" r="58" fill="#8a5f28" />
         <circle cx="60" cy="60" r="55" fill="#c08a3e" />
@@ -143,11 +144,11 @@ function Film({ engine }: { engine: Engine }) {
   const { film, line } = useGame()
   if (!film) return null
   return (
-    <div className={`reel ${film === 1 ? 'black' : ''}`} role="dialog" aria-label="A new chest comes up beside the shipwreck">
+    <div className={`reel ${film === 1 ? 'black' : ''}`} role="dialog" aria-label={ui.film.label}>
       <div className="veil" />
-      <div className="name">{film === 3 && <><b>Sunken City</b><span>The last project is the one you are in</span></>}</div>
-      <p aria-live="polite">{film === 2 && line && <span key={line}><b>VEX</b> {line}</span>}</p>
-      <button onClick={() => engine.skip()}>Skip</button>
+      <div className="name">{film === 3 && <><b>{ui.film.title}</b><span>{ui.film.sub}</span></>}</div>
+      <p aria-live="polite">{film === 2 && line && <span key={line}><b>{vex.name}</b> {line}</span>}</p>
+      <button onClick={() => engine.skip()}>{ui.film.skip}</button>
     </div>
   )
 }
@@ -158,7 +159,7 @@ function Radio() {
   const busy = useGame((s) => s.open !== null || s.logbook)
   return (
     <div className="vex" aria-live="polite">
-      {line && !busy && <p key={line}><b>VEX</b>{signal === 'lost' || signal === 'call' ? <><span aria-hidden>{breakUp(line)}</span><span className="unseen">{line}</span></> : line}</p>}
+      {line && !busy && <p key={line}><b>{vex.name}</b>{signal === 'lost' || signal === 'call' ? <><span aria-hidden>{breakUp(line)}</span><span className="unseen">{line}</span></> : line}</p>}
     </div>
   )
 }
@@ -168,7 +169,7 @@ function Swallowed() {
   const { fate, vessel, lostAt } = useGame()
   return (
     <div className={`dark ${fate === 'gone' ? 'on' : ''}`} role="status">
-      {fate === 'gone' && <><b>{vesselName(vessel)}</b><span>Eaten at {lostAt} metres</span></>}
+      {fate === 'gone' && <><b>{vesselName(vessel)}</b><span>{fill(ui.play.eaten, { depth: lostAt })}</span></>}
     </div>
   )
 }
@@ -176,17 +177,17 @@ function Swallowed() {
 function Prompt({ engine }: { engine: Engine }) {
   const { near, scanning, open, logbook, autopilot, touch, fate, invite } = useGame()
   if (open || logbook || fate !== 'free') return null
-  if (scanning) return <div className="prompt" role="status">Scanning {scanning === 'secret:zyrex' ? '…' : byId(scanning)?.title}</div>
+  if (scanning) return <div className="prompt" role="status">{fill(ui.play.scanning, { name: scanning === 'secret:zyrex' ? '…' : byId(scanning)?.title ?? '' })}</div>
   if (autopilot)
     return (
       <button className="prompt" onClick={() => engine.cancel()}>
-        {!touch && <kbd>Esc</kbd>}Autopilot on. Take the wheel
+        {!touch && <kbd>Esc</kbd>}{ui.play.autopilot}
       </button>
     )
   if (invite)
     return (
       <button className="prompt hot" onClick={() => engine.visit(TREASURE.id)}>
-        {!touch && <kbd>E</kbd>}Go to the new chest
+        {!touch && <kbd>E</kbd>}{ui.play.newChest}
       </button>
     )
   const d = byId(near)

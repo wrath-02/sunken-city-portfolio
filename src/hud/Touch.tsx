@@ -1,4 +1,5 @@
 import { useEffect, useRef, type PointerEvent } from 'react'
+import { ui } from '../content'
 import type { Engine } from '../game/engine'
 import { touchInput } from '../game/input'
 import { useGame } from '../game/store'
@@ -34,8 +35,8 @@ export default function Touch({ engine }: { engine: Engine }) {
     <>
       <div className="stick" onPointerDown={steer} onPointerMove={steer} onPointerUp={reset} onPointerCancel={reset} aria-hidden><i ref={knob} /></div>
       <div className="lift">
-        <button className="key" {...lift(1)}>Up</button>
-        <button className="key" {...lift(-1)}>Down</button>
+        <button className="key" {...lift(1)}>{ui.keys.up}</button>
+        <button className="key" {...lift(-1)}>{ui.keys.down}</button>
       </div>
     </>
   )

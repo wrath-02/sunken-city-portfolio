@@ -3,7 +3,7 @@ import { treasure } from '../data/projects'
 import { chest } from './galleon'
 import { Kit, uTime } from './kit'
 import { TREASURE } from './layout'
-import { carve } from './parts'
+import { nameplate } from './sign'
 import { sink, type Part, type Real } from './real'
 
 /** The last chest. It lies under the sand until the logbook is full; then it breaks
@@ -103,8 +103,7 @@ export function buildTreasure(real: Real | null, lite: boolean): Treasure {
     model.add(coins)
     box.add(model)
   } else chest(k, WIDE, 0.95)
-  k.box(4.9, 1.42, 0.08, '#a67a38', 0, 0.94, 0.09, 'metal', 0.03)
-  k.panel(4.7, 1.24, carve(4.7, 1.24, treasure.title, treasure.stack.slice(0, 3).join('  ·  ').toUpperCase(), '#d9ae62', '#1d1207', 210), 0, 0.94, 0.14, { glow: 0.3 })
+  nameplate(k, treasure.title, treasure.stack)
   box.add(k.build())
 
   const sand = plume(lite ? 90 : 190, lite ? 30 : 70), light = shaft()

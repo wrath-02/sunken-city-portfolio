@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+import { fill } from '../content'
+import text from '../content/resume.json'
 import { profile } from '../data/profile'
 import { experience } from '../data/experience'
 import { skills } from '../data/skills'
@@ -12,25 +14,9 @@ import { projects } from '../data/projects'
  * (profile / experience / skills / projects) so there's one source of truth.
  */
 
-// Longer wording than the habitat panel in the game uses.
-const education = {
-  degree: 'B.Tech, Computer Science',
-  school: 'G.L Bajaj Institute of Technology & Management',
-  location: 'Greater Noida, India',
-  duration: '2022 — 2026',
-}
-
-const achievements = [
-  'Amazon ML Summer School 2025 — selected nationwide',
-  'LeetCode 1877 · 650+ problems solved · top 5.44% globally',
-]
-
-const SKILL_GROUPS: { key: string; label: string }[] = [
-  { key: 'core', label: 'Languages & Core' },
-  { key: 'mobile', label: 'Mobile' },
-  { key: 'backend', label: 'Backend & Data' },
-  { key: 'tooling', label: 'Tooling' },
-]
+/** longer wording than the habitat panel in the game uses */
+const { education, achievements, headings: H } = text
+const SKILL_GROUPS = Object.entries(text.groups).map(([key, label]) => ({ key, label }))
 
 // schema.org Person / structured data — makes the shared link parse cleanly
 // in search results and lets tools pull a structured profile out of the page.
@@ -73,7 +59,7 @@ export default function Recruiter() {
     const prevColor = document.body.style.color
     document.body.style.background = '#ffffff'
     document.body.style.color = '#1a1a1a'
-    document.title = `${profile.name} — Resume`
+    document.title = fill(text.pageTitle, { name: profile.name })
     return () => {
       document.body.style.background = prevBg
       document.body.style.color = prevColor
@@ -112,24 +98,20 @@ export default function Recruiter() {
 
         <div className="resume-actions">
           <a className="resume-btn primary" href={profile.resume} target="_blank" rel="noreferrer">
-            Download PDF
+            {text.download}
           </a>
           <button className="resume-btn" onClick={() => window.print()}>
-            Print
+            {text.print}
           </button>
         </div>
 
         {/* ---- Summary ---- */}
-        <Section title="Summary">
-          <p className="resume-summary">
-            Software Development Engineer building end-to-end — from React and React Native interfaces down to
-            Node and Flask services, REST APIs, and the databases behind them. Strong CS fundamentals,
-            equally at home on the front and the back.
-          </p>
+        <Section title={H.summary}>
+          <p className="resume-summary">{text.summary}</p>
         </Section>
 
         {/* ---- Experience ---- */}
-        <Section title="Experience">
+        <Section title={H.experience}>
           {experience.map((job) => (
             <article key={job.id} className="resume-entry">
               <div className="resume-entry-head">
@@ -152,7 +134,7 @@ export default function Recruiter() {
         </Section>
 
         {/* ---- Skills ---- */}
-        <Section title="Skills">
+        <Section title={H.skills}>
           <div className="resume-skills">
             {SKILL_GROUPS.map((g) => {
               const items = skills.filter((s) => s.category === g.key)
@@ -168,7 +150,7 @@ export default function Recruiter() {
         </Section>
 
         {/* ---- Projects ---- */}
-        <Section title="Projects">
+        <Section title={H.projects}>
           {projects.map((p) => (
             <article key={p.id} className="resume-entry">
               <div className="resume-entry-head">
@@ -178,7 +160,7 @@ export default function Recruiter() {
                     <>
                       {' — '}
                       <a className="resume-link" href={p.github} target="_blank" rel="noreferrer">
-                        source
+                        {text.source}
                       </a>
                     </>
                   )}
@@ -193,7 +175,7 @@ export default function Recruiter() {
 
         {/* ---- Education + Achievements ---- */}
         <div className="resume-twocol">
-          <Section title="Education">
+          <Section title={H.education}>
             <h3 className="resume-entry-title">{education.degree}</h3>
             <p className="resume-meta">{education.school}</p>
             <p className="resume-meta">
@@ -201,7 +183,7 @@ export default function Recruiter() {
             </p>
           </Section>
 
-          <Section title="Achievements">
+          <Section title={H.achievements}>
             <ul className="resume-bullets">
               {achievements.map((a, i) => (
                 <li key={i}>{a}</li>

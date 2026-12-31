@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ui } from './content'
 import type { Engine } from './game/engine'
 import { useGame } from './game/store'
 import { endSound } from './game/sound'
@@ -45,7 +46,7 @@ export default function App() {
 
   return (
     <>
-      <canvas ref={canvas} className={`sea ${engine ? 'ready' : ''}`} aria-label="A sunken marble city, explored by submarine" />
+      <canvas ref={canvas} className={`sea ${engine ? 'ready' : ''}`} aria-label={ui.play.canvas} />
       <Hud engine={engine} ping={ping} gauge={gauge} />
     </>
   )

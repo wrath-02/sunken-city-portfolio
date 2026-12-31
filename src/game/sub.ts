@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { DISPLAY, Kit, OLD, canvasTexture, materials, underwaterMaterial } from './kit'
+import { STENCIL, Kit, OLD, canvasTexture, materials, underwaterMaterial } from './kit'
 import { BRONZE, RED, buildSub as oldSub } from './parts'
 
 /** K-130. She is on screen all the time, so she gets the most care: plated and riveted
@@ -100,7 +100,7 @@ export function buildSub(name: string, lite = false): ReturnType<typeof oldSub> 
       const u = s > 0 ? 0.276 : 0.724
       g.setTransform(0, s * Q, s * Q, 0, u * W * Q, row(-0.16) * Q)
       let size = 104
-      do g.font = `${(size -= 2)}px ${DISPLAY}`
+      do g.font = `800 ${(size -= 2)}px ${STENCIL}`
       while (g.measureText(title).width > 1.36 * PX && size > 20)
       g.fillStyle = '#5d1c10'
       g.fillText(title, 0, 0)

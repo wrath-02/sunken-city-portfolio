@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { ui } from '../content'
 import { profile } from '../data/profile'
 
 // Web3Forms access key: safe in the client, it can only SUBMIT to the form.
@@ -7,6 +8,7 @@ const LIMITS = { name: 80, email: 120, message: 2000 }
 /** kept while the panel is shut, so a look at the logbook does not cost anybody their message */
 let draft = { name: '', email: '', message: '' }
 
+const T = ui.contact, [before, after] = T.failed.split('{email}')
 type Status = 'idle' | 'sending' | 'sent' | 'error'
 
 export default function MessageForm() {
@@ -29,7 +31,7 @@ export default function MessageForm() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
-          access_key: ACCESS_KEY, subject: 'Portfolio: new message from the beacon', from_name: 'Portfolio',
+          access_key: ACCESS_KEY, subject: T.mailSubject, from_name: T.mailFrom,
           name: form.name.trim(), email: form.email.trim(), message: form.message.trim(), botcheck: '',
         }),
       })
@@ -43,14 +45,14 @@ export default function MessageForm() {
   }
   return (
     <form onSubmit={send}>
-      <label>Name<input required maxLength={LIMITS.name} autoComplete="name" value={form.name} onChange={(e) => edit({ name: e.target.value })} /></label>
-      <label>Email<input required type="email" maxLength={LIMITS.email} autoComplete="email" value={form.email} onChange={(e) => edit({ email: e.target.value })} /></label>
-      <label>Message<textarea required rows={4} maxLength={LIMITS.message} value={form.message} onChange={(e) => edit({ message: e.target.value })} /></label>
+      <label>{T.name}<input required maxLength={LIMITS.name} autoComplete="name" value={form.name} onChange={(e) => edit({ name: e.target.value })} /></label>
+      <label>{T.email}<input required type="email" maxLength={LIMITS.email} autoComplete="email" value={form.email} onChange={(e) => edit({ email: e.target.value })} /></label>
+      <label>{T.message}<textarea required rows={4} maxLength={LIMITS.message} value={form.message} onChange={(e) => edit({ message: e.target.value })} /></label>
       <input className="trap" name="company" tabIndex={-1} autoComplete="off" aria-hidden value={trap} onChange={(e) => setTrap(e.target.value)} />
-      <button className="key yellow big" disabled={status === 'sending'}>{status === 'sending' ? 'Sending…' : 'Send message'}</button>
+      <button className="key yellow big" disabled={status === 'sending'}>{status === 'sending' ? T.sending : T.send}</button>
       <p role="status" className={status}>
-        {status === 'sent' && 'Message sent. Thanks, I’ll reply by email.'}
-        {status === 'error' && <>That did not send. Please email me at <a href={`mailto:${profile.socials.email}`}>{profile.socials.email}</a>.</>}
+        {status === 'sent' && T.sent}
+        {status === 'error' && <>{before}<a href={`mailto:${profile.socials.email}`}>{profile.socials.email}</a>{after}</>}
       </p>
     </form>
   )

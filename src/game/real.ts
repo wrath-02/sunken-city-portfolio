@@ -7,6 +7,7 @@ import { NOISE, blotch, flat, loadSurfaces } from './surface'
 import { picture, type Warm } from './warm'
 import { Thicket, gardener, sow } from './reef'
 import { gatekeeper, relics, type Get } from './relics'
+import { FURNITURE } from './room'
 import { DISCOVERIES, floorAt } from './layout'
 import type { Solid } from './world'
 
@@ -27,6 +28,8 @@ interface Wear {
   swim?: number
   /** a turtle: rows with its flippers */
   row?: boolean
+  /** house plants: seen from both sides */
+  leaf?: boolean
   /** a stand of kelp */
   kelp?: boolean
   /** sails tear by the whole cloth, not along the break */
@@ -40,7 +43,7 @@ export function sink(src: THREE.Material, w: Wear, env: THREE.Texture) {
   const m = new THREE.MeshStandardMaterial({
     map: from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap, metalnessMap: from.metalnessMap, color: from.color,
     roughness: from.roughness, metalness: from.metalness, vertexColors: !!w.scan, envMap: env, envMapIntensity: 0.7,
-    side: w.half || w.swim || w.kelp ? THREE.DoubleSide : THREE.FrontSide, alphaTest: from.alphaTest || (w.swim ? 0.4 : 0),
+    side: w.half || w.swim || w.kelp || w.leaf ? THREE.DoubleSide : THREE.FrontSide, alphaTest: from.alphaTest || (w.swim ? 0.4 : 0),
   })
   if (from.map) from.map.anisotropy = 8
   underwaterMaterial(m)
@@ -214,8 +217,8 @@ export type Fish = Record<'tang' | 'angel' | 'snapper' | 'clown' | 'sardine' | '
 /** Start on the downloads while the city is still being built. The loaders find them in the browser's cache. */
 export function fetchAhead(lite: boolean) {
   const dir = lite ? '/models/lite/' : '/models/'
-  const glb = ['tang', 'angel', 'snapper', 'clown', 'sardine', 'tuna', 'stone', 'far', 'slate', ...CORALS.map((c) => c[0]), 'cliffA', 'capital', 'poseidon', 'ship', 'chest', 'cannon', 'barrel', 'crate', 'lantern', 'conch', 'clam', 'star', 'log', 'reef', 'reefB', 'sprig', 'sponge', 'turtle', 'sharkA', 'colossus', 'lion', 'frieze', 'amphora', 'seafan', 'brittle', 'mega', 'tooth', 'toothlow', 'eel', 'bones', 'crab', 'isopod', 'ray']
-  const queue = [...['marble', 'patina', 'crust'].map((n) => n + '.webp'), ...glb.map((n) => n + '.glb'), 'hide.webp', 'rust.webp']
+  const glb = ['tang', 'angel', 'snapper', 'clown', 'sardine', 'tuna', 'stone', 'far', 'slate', ...CORALS.map((c) => c[0]), 'cliffA', 'capital', 'poseidon', 'ship', 'chest', 'cannon', 'barrel', 'crate', 'lantern', 'conch', 'clam', 'star', 'log', 'reef', 'reefB', 'sprig', 'sponge', 'turtle', 'sharkA', 'colossus', 'lion', 'frieze', 'amphora', 'seafan', 'brittle', 'mega', 'tooth', 'toothlow', 'eel', 'bones', 'crab', 'isopod', 'ray', ...FURNITURE]
+  const queue = [...['marble', 'patina', 'crust', 'enamel', 'floor-d', 'floor-n', 'rug-n'].map((n) => n + '.webp'), ...glb.map((n) => n + '.glb'), 'hide.webp', 'rust.webp']
   const next = async (): Promise<void> => {
     const n = queue.shift()
     if (!n) return

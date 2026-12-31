@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ui } from '../content'
 import { useGame } from '../game/store'
 
 const SAME: Record<string, string> = { ArrowUp: 'KeyW', ArrowLeft: 'KeyA', ArrowDown: 'KeyS', ArrowRight: 'KeyD' }
@@ -9,14 +10,14 @@ export const Steer = ({ held }: { held?: string[] }) => (
   <div className="keys steer">
     <Cap k="KeyW" held={held}>W</Cap>
     <div><Cap k="KeyA" held={held}>A</Cap><Cap k="KeyS" held={held}>S</Cap><Cap k="KeyD" held={held}>D</Cap></div>
-    <span>Drive and turn</span>
+    <span>{ui.keys.steer}</span>
   </div>
 )
 export const Others = ({ held }: { held?: string[] }) => (
   <dl className="keys others">
-    <dt><Cap k="Space" held={held}>Space</Cap></dt><dd>Up</dd>
-    <dt><Cap k="KeyQ" held={held}>Q</Cap></dt><dd>Down</dd>
-    <dt><Cap k="KeyE" held={held}>E</Cap></dt><dd>Scan</dd>
+    <dt><Cap k="Space" held={held}>{ui.keys.space}</Cap></dt><dd>{ui.keys.up}</dd>
+    <dt><Cap k="KeyQ" held={held}>Q</Cap></dt><dd>{ui.keys.down}</dd>
+    <dt><Cap k="KeyE" held={held}>E</Cap></dt><dd>{ui.keys.scan}</dd>
   </dl>
 )
 

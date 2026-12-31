@@ -1,0 +1,31 @@
+{
+  "pageTitle": "{name} — Resume",
+  "download": "Download PDF",
+  "print": "Print",
+  "source": "source",
+  "headings": {
+    "summary": "Summary",
+    "experience": "Experience",
+    "skills": "Skills",
+    "projects": "Projects",
+    "education": "Education",
+    "achievements": "Achievements"
+  },
+  "summary": "Software Development Engineer building end-to-end — from React and React Native interfaces down to Node and Flask services, REST APIs, and the databases behind them. Strong CS fundamentals, equally at home on the front and the back.",
+  "education": {
+    "degree": "B.Tech, Computer Science",
+    "school": "G.L Bajaj Institute of Technology & Management",
+    "location": "Greater Noida, India",
+    "duration": "2022 — 2026"
+  },
+  "achievements": [
+    "Amazon MLSS 2025 — selected nationwide",
+    "Knight @LeetCode 1877 · top 5.44% globally"
+  ],
+  "groups": {
+    "core": "Languages & Core",
+    "mobile": "Mobile",
+    "backend": "Backend & Data",
+    "tooling": "Tooling"
+  }
+}

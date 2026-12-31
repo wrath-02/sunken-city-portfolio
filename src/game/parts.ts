@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { DISPLAY, Kit, TEXT, canvasTexture, fit, pick, rnd } from './kit'
+import { STENCIL, Kit, canvasTexture, pick, rnd } from './kit'
 
 export const MARBLE = ['#e6e3d6', '#d8d6c8', '#cfd2c4', '#dcd2bd']
 export const BRONZE = '#b07a34'
@@ -8,39 +8,6 @@ export const VERDIGRIS = '#5f9a86'
 export const YELLOW = '#f0ad22'
 export const RED = '#9c3a22'
 const CORAL = ['#e2694a', '#e79a4e', '#c9506a', '#d9b356', '#a85a86']
-
-/** letters cut into stone */
-export const carve = (w: number, h: number, title: string, sub = '', bg = '#cfcbb9', fg = '#1f3a3a', px = 180) =>
-  canvasTexture(w * px, h * px, (g, W, H) => {
-    g.fillStyle = bg
-    g.fillRect(0, 0, W, H)
-    for (let i = 0; i < 7000; i++) {
-      g.fillStyle = `rgba(${rnd() > 0.5 ? '255,255,240' : '40,60,55'},${rnd(0.13)})`
-      g.fillRect(rnd(W), rnd(H), rnd(6), rnd(5))
-    }
-    g.strokeStyle = fg
-    g.lineWidth = H * 0.018
-    g.strokeRect(H * 0.08, H * 0.08, W - H * 0.16, H * 0.84)
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    const y = H * (sub ? 0.43 : 0.53)
-    fit(g, title, W * 0.84, H * (sub ? 0.5 : 0.62), DISPLAY)
-    g.fillStyle = 'rgba(255,255,245,.75)'
-    g.fillText(title, W / 2 + H * 0.012, y + H * 0.012)
-    g.fillStyle = fg
-    g.fillText(title, W / 2, y)
-    if (sub) {
-      fit(g, sub, W * 0.8, H * 0.18, TEXT, '800')
-      g.fillText(sub, W / 2, H * 0.77)
-    }
-    for (let i = 0; i < 22; i++) {
-      const r = rnd(H * 0.05, H * 0.2)
-      g.fillStyle = `rgba(60,100,80,${rnd(0.05, 0.18)})`
-      g.beginPath()
-      g.ellipse(rnd(W), rnd() > 0.5 ? 0 : H, r * 1.6, r, 0, 0, 7)
-      g.fill()
-    }
-  })
 
 /** fluted shaft with a slight belly, optionally snapped off at the top */
 export function shaft(r: number, h: number, broken: boolean) {
@@ -201,7 +168,7 @@ export function buildSub(name: string) {
   const paint = (g: CanvasRenderingContext2D, w: number, h: number, name: string) => {
     g.fillStyle = YELLOW
     g.fillRect(0, 0, w, h)
-    g.font = `130px ${DISPLAY}`
+    g.font = `800 130px ${STENCIL}`
     g.textAlign = 'center'
     g.fillStyle = RED
     g.fillText(name, w / 2, 142, 760)

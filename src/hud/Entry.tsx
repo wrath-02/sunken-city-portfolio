@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from 'react'
+import { fill, ui } from '../content'
 import { about, experience } from '../data/experience'
 import { profile } from '../data/profile'
 import { projects, treasure } from '../data/projects'
@@ -9,7 +10,7 @@ import { useGame } from '../game/store'
 import { useFocus } from './focus'
 import MessageForm from './MessageForm'
 
-const CATEGORY = { core: 'Core', mobile: 'Mobile', backend: 'Backend and data', tooling: 'Tooling' }
+const T = ui.panel, C = ui.contact
 
 export default function Entry({ engine }: { engine: Engine }) {
   const open = useGame((s) => s.open), revealed = useGame((s) => s.revealed)
@@ -24,13 +25,13 @@ export default function Entry({ engine }: { engine: Engine }) {
   )
   return (
     <aside className={`entry ${d.kind === 'wreck' ? 'red' : ''}`} role="dialog" aria-label={d.title} tabIndex={-1} ref={box} key={d.id}>
-      <button className="shut" onClick={() => engine.close()} aria-label="Close and go back to the dive">Close</button>
+      <button className="shut" onClick={() => engine.close()} aria-label={T.closeLabel}>{T.close}</button>
       <div className="scroll"><Body d={d} engine={engine} /></div>
       {same.length > 1 && (
         <footer>
-          {turn(-1, 'Previous')}
-          <span>{i + 1} of {same.length}</span>
-          {turn(1, 'Next')}
+          {turn(-1, T.previous)}
+          <span>{fill(T.count, { i: i + 1, total: same.length })}</span>
+          {turn(1, T.next)}
         </footer>
       )}
     </aside>
@@ -52,15 +53,15 @@ function Body({ d, engine }: { d: Discovery; engine: Engine }) {
     return (
       <>
         <h2>{s.name}</h2>
-        <p className="sub">{CATEGORY[s.category]}</p>
-        <div className="level" role="img" aria-label={`Level ${s.level} out of 100`}>
+        <p className="sub">{T.categories[s.category]}</p>
+        <div className="level" role="img" aria-label={fill(T.level, { level: s.level })}>
           {[...Array(10)].map((_, i) => <i key={i} className={i < Math.round(s.level / 10) ? 'on' : ''} />)}
           <span>{s.level}</span>
         </div>
         <p>{s.about}</p>
         {used.length > 0 && (
           <>
-            <h3>Where I used it</h3>
+            <h3>{T.usedIn}</h3>
             <div className="links">{used.map((u) => <button key={u.id} className="key" onClick={() => engine.visit(u.id)}>{u.label}</button>)}</div>
           </>
         )}
@@ -77,8 +78,8 @@ function Body({ d, engine }: { d: Discovery; engine: Engine }) {
         <ul className="points">{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
         <Tags list={p.stack} />
         <div className="links">
-          {p.github && <Link href={p.github} main>{p.github === profile.socials.github ? 'My GitHub' : 'Source code'}</Link>}
-          {p.demo && <Link href={p.demo}>Website</Link>}
+          {p.github && <Link href={p.github} main>{p.github === profile.socials.github ? T.myGithub : T.source}</Link>}
+          {p.demo && <Link href={p.demo}>{T.website}</Link>}
         </div>
       </>
     )
@@ -101,39 +102,36 @@ function Body({ d, engine }: { d: Discovery; engine: Engine }) {
         <h2>{profile.name}</h2>
         <p className="sub">{profile.role}</p>
         <p>{about.summary}</p>
-        <h3>Education</h3>
+        <h3>{T.education}</h3>
         <p>{about.education.map((l) => <span key={l} className="line">{l}</span>)}</p>
-        <h3>Achievements</h3>
+        <h3>{T.achievements}</h3>
         <ul className="points">{about.achievements.map((l) => <li key={l}>{l}</li>)}</ul>
-        <h3>Interests</h3>
+        <h3>{T.interests}</h3>
         <Tags list={about.interests} />
-        <div className="links"><Link href={profile.resume} main>Résumé (PDF)</Link></div>
+        <div className="links"><Link href={profile.resume} main>{T.resumePdf}</Link></div>
       </>
     )
   if (d.kind === 'contact')
     return (
       <>
         <h2>{d.title}</h2>
-        <p>It goes straight to my inbox.</p>
+        <p>{C.intro}</p>
         <MessageForm />
-        <h3>Or find me here</h3>
+        <h3>{C.elsewhere}</h3>
         <div className="links">
-          <Link href={profile.socials.github}>GitHub</Link>
-          <Link href={profile.socials.linkedin}>LinkedIn</Link>
-          <Link href={`mailto:${profile.socials.email}`}>Email</Link>
-          <Link href={profile.resume}>Résumé (PDF)</Link>
+          <Link href={profile.socials.github}>{C.github}</Link>
+          <Link href={profile.socials.linkedin}>{C.linkedin}</Link>
+          <Link href={`mailto:${profile.socials.email}`}>{C.mail}</Link>
+          <Link href={profile.resume}>{T.resumePdf}</Link>
         </div>
       </>
     )
   if (d.kind === 'wreck')
     return (
       <>
-        <h2>K-129</h2>
-        <p className="sub">Last entries in the log. The rest of the page is gone.</p>
-        <p>“350 m. Passed a notice telling us to turn back. Lost the surface a minute later. Carrying on.”</p>
-        <p>“385 m. We are not alone. It stays just outside the lamps, and it is longer than they are.”</p>
-        <p>“Switched the motor off so it cannot hear us. It has stopped too.”</p>
-        <p>“If you are reading this, it already knows where you are.”</p>
+        <h2>{d.title}</h2>
+        <p className="sub">{ui.wreckLog.sub}</p>
+        {ui.wreckLog.entries.map((l) => <p key={l}>{l}</p>)}
       </>
     )
   return null

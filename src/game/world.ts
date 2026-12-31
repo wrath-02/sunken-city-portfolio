@@ -1,10 +1,13 @@
 import * as THREE from 'three'
+import { signs } from '../content'
 import { skills } from '../data/skills'
 import { projects } from '../data/projects'
 import { experience } from '../data/experience'
-import { BRONZE, MARBLE, VERDIGRIS, carve, column, coral, fallen, rock, rotunda, weed } from './parts'
-import { DISPLAY, Kit, OLD, TEXT, canvasTexture, fit, pick, reseed, rnd, underwaterMaterial, type Spot } from './kit'
+import { carved, engraved, face, nameplate, stencil } from './sign'
+import { BRONZE, MARBLE, VERDIGRIS, column, coral, fallen, rock, rotunda, weed } from './parts'
+import { Kit, OLD, STENCIL, canvasTexture, pick, reseed, rnd, underwaterMaterial, type Spot } from './kit'
 import { BEACON, DISCOVERIES, EDGE, HAB, QUARTERS, ROUTE, TABLET_GAP, TEMPLE_DOORS, WRECK, baseFloor, floorAt, valley, type Discovery } from './layout'
+import { farBed, outer } from './outer'
 import { abyss, plain } from './abyss'
 import { BERTH, chest, galleon, perch } from './galleon'
 import { gate } from './gate'
@@ -28,6 +31,10 @@ export interface World {
   first: THREE.Object3D
   /** the plain ribs, until the real whale arrives */
   ribs: THREE.Object3D
+  /** what stands out in the far water; cleared away in the dark, so nothing stands between you and her */
+  landmarks: THREE.Object3D[]
+  /** plain furniture in the habitat and at the beacon, until the real things arrive */
+  simple: THREE.Object3D
   /** where rocks and corals go around the ship */
   spots: Spot[]
   /** and everywhere else */
@@ -53,7 +60,7 @@ function avenue(k: Kit, solids: Solid[]) {
       ped.moveTo(-2.35, 0); ped.lineTo(2.35, 0); ped.lineTo(0, 1.15)
       k.geo(new THREE.ExtrudeGeometry(ped, { depth: 0.95, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 }), MARBLE[0], 'stone', 0, 4.95, -0.85)
       k.torus(0.28, 0.06, BRONZE, 0, 5.36, 0.18, 'metal', 0, 0, 0, 24)
-      k.panel(3.2, 1.45, carve(3.2, 1.45, skill.name, upper(skill.category), '#cfcbb9', '#1f3a3a', 260), 0, 3.5, -0.08, { glow: 0.24 })
+      carved(k, 3.2, 1.45, skill.name, upper(skill.category), 0, 3.5, -0.085, '#c9c6b8', 0.07, 260)
       // level shown as inlaid bronze studs
       for (let j = 0; j < 10; j++) k.ball(0.1, j < Math.round(skill.level / 10) ? BRONZE : '#8f958a', -1.35 + j * 0.3, 2.35, -0.08, 'metal', 1, 1, 0.5)
       k.cyl(0.4, 0.2, 0.42, BRONZE, 0, 1.12, 0.62, 'metal')
@@ -102,8 +109,7 @@ function wreck(k: Kit, solids: Solid[], models: boolean) {
     if (y > -13 && !models) perch(k, x, y - 1.4, z - 1.3)
     k.at(x, y - 1.5, z, d.face, () => k.pose(new THREE.Matrix4().makeRotationZ(lean), () => {
       if (!models) chest(k, 6, [0.62, 0, 0.5, 0][i % 4])
-      k.box(4.9, 1.42, 0.08, '#a67a38', 0, 0.94, 0.09, 'metal', 0.03)
-      k.panel(4.7, 1.24, carve(4.7, 1.24, p.title, p.stack.slice(0, 3).join('  ·  ').toUpperCase(), models ? '#c49a50' : '#d9b266', models ? '#1d1207' : '#2b1c0c', 210), 0, 0.94, 0.14, { glow: models ? 0.3 : 0.26 })
+      nameplate(k, p.title, p.stack)
     }))
     solids.push({ x, z: z - 1, hx: 2.5, hz: 1.4, top: y + 1.4 })
   })
@@ -125,7 +131,7 @@ function door(k: Kit, d: Discovery) {
     k.torus(0.3, 0.06, BRONZE, s * 0.42, 3, 0.78, 'metal', 0, 0, 0, 24)
   }
   const company = e.company.match(/\(([^)]+)\)/)?.[1] ?? e.company
-  k.panel(5.5, 2.2, carve(5.5, 2.2, upper(company), upper(e.duration), '#d8d6c8'), 0, 7.7, 0.4, { glow: 0.32 })
+  carved(k, 5.5, 2.2, upper(company), upper(e.duration), 0, 7.7, 0.36, '#c9c6b8', 0.1)
 }
 
 /** a small temple of its own, for a job from before the newest three */
@@ -207,7 +213,7 @@ function cut(g: THREE.BufferGeometry, hole: (x: number, y: number, z: number) =>
 const WAY = 0.31 + (5.5 / 10) * 6.283, IN = 1.7, OUT = 1.85, TY = 3.6
 function tunnel(k: Kit, R: number) {
   const FROM = 5.2, MID = 12.4, r = 3.2, TO = MID - 2.5, L = TO - FROM
-  const cream = '#e4e2d8', orange = '#e08a22', dark = '#5b6764'
+  const cream = '#c4c0b0', orange = '#e08a22', dark = '#5b6764'
   // in here z is the distance from the middle of the dome, and x is across the tunnel
   k.at(0, 0, 0, Math.PI / 2 - WAY, () => {
     const pipe = (rad: number) => new THREE.CylinderGeometry(rad, rad, L, 48, 1, true)
@@ -266,59 +272,67 @@ function tunnel(k: Kit, R: number) {
   })
 }
 
-function habitat(k: Kit, group: THREE.Group, solids: Solid[]) {
+function habitat(k: Kit, q: Kit, group: THREE.Group, solids: Solid[]) {
   const [X, Y, Z] = HAB, R = 6.4
-  k.at(X, Y, Z, 0.35, () => {
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; k.tube([[Math.cos(a) * 5.4, 1.4, Math.sin(a) * 5.4], [Math.cos(a) * 7, 0.6, Math.sin(a) * 7], [Math.cos(a) * 7.3, -0.6, Math.sin(a) * 7.3]], 0.22, '#5b6764', 'metal', 8) }
-    k.cyl(R + 0.5, R + 0.1, 0.9, '#e4e2d8', 0, 1.7, 0, 'paint', 0, 0, 0, 64)
-    k.torus(R + 0.45, 0.16, '#e08a22', 0, 1.75, 0, 'paint', Math.PI / 2, 0, 0, 80)
-    k.cyl(R, R, 0.1, '#8a6a48', 0, 2.2, 0, 'plain', 0, 0, 0, 64)
-    k.cyl(3.1, 3.1, 0.06, '#8d3a2c', 0.3, 2.27, 0.6, 'plain', 0, 0, 0, 48)
-    k.cyl(2.6, 2.6, 0.07, '#d8b98c', 0.3, 2.275, 0.6, 'plain', 0, 0, 0, 48)
-    // dome ribs
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * 6.283 + 0.31, rib: number[][] = []
-      for (let j = 0; j <= 10; j++) rib.push([Math.cos(a) * R * Math.cos((j / 10) * 1.571), 2.1 + R * Math.sin((j / 10) * 1.571), Math.sin(a) * R * Math.cos((j / 10) * 1.571)])
-      k.tube(rib, 0.085, '#e4e2d8', 'paint', 24)
-    }
-    k.torus(R * 0.71, 0.07, '#e4e2d8', 0, 2.1 + R * 0.707, 0, 'paint', Math.PI / 2, 0, 0, 64)
-    k.cyl(0.9, 1, 0.5, '#e08a22', 0, 2.1 + R + 0.1, 0, 'paint', 0, 0, 0, 32)
+  // plain furniture, until the real things arrive (room.ts)
+  q.at(X, Y, Z, 0.35, () => {
+    q.cyl(R, R, 0.1, '#8a6a48', 0, 2.2, 0, 'plain', 0, 0, 0, 64)
+    q.cyl(3.1, 3.1, 0.06, '#8d3a2c', 0.3, 2.27, 0.6, 'plain', 0, 0, 0, 48)
+    q.cyl(2.6, 2.6, 0.07, '#d8b98c', 0.3, 2.275, 0.6, 'plain', 0, 0, 0, 48)
     // desk with two monitors
-    k.box(4.4, 0.14, 1.5, '#7a4d2c', 0, 3.7, -1.2, 'plain', 0.03)
-    for (const x of [-2, 2]) k.box(0.14, 1.4, 1.3, '#4a2f1d', x, 3, -1.2, 'plain')
+    q.box(4.4, 0.14, 1.5, '#7a4d2c', 0, 3.7, -1.2, 'plain', 0.03)
+    for (const x of [-2, 2]) q.box(0.14, 1.4, 1.3, '#4a2f1d', x, 3, -1.2, 'plain')
     const code = canvasTexture(640, 400, (g, w, h) => {
       g.fillStyle = '#0f2329'; g.fillRect(0, 0, w, h)
       const c = ['#f0ad22', '#8fd0b4', '#e8e2cf', '#e2694a']
       for (let r = 0; r < 13; r++) { let x = 28 + (r % 4) * 26; for (let j = 0; j < 4; j++) { const l = rnd(30, 120); g.fillStyle = pick(c); g.fillRect(x, 24 + r * 28, l, 11); x += l + 12 } }
     })
     for (const s of [-1, 1]) {
-      k.box(1.75, 1.12, 0.08, '#1d2426', s * 0.98, 4.62, -1.6, 'plain', 0.04, 0, -s * 0.2)
-      k.panel(1.62, 0.99, code, s * 0.98 - s * 0.012, 4.62, -1.55, { ry: -s * 0.2, glow: 0.9 })
-      k.cyl(0.06, 0.06, 0.4, '#1d2426', s * 0.98, 3.95, -1.65)
+      q.box(1.75, 1.12, 0.08, '#1d2426', s * 0.98, 4.62, -1.6, 'plain', 0.04, 0, -s * 0.2)
+      q.panel(1.62, 0.99, code, s * 0.98 - s * 0.012, 4.62, -1.55, { ry: -s * 0.2, glow: 0.9 })
+      q.cyl(0.06, 0.06, 0.4, '#1d2426', s * 0.98, 3.95, -1.65)
     }
-    k.box(1.5, 0.06, 0.45, '#ded9c8', 0, 3.8, -0.9, 'plain')
-    k.cyl(0.13, 0.11, 0.28, '#9c3a22', 1.6, 3.9, -0.85, 'paint')
+    q.box(1.5, 0.06, 0.45, '#ded9c8', 0, 3.8, -0.9, 'plain')
+    q.cyl(0.13, 0.11, 0.28, '#9c3a22', 1.6, 3.9, -0.85, 'paint')
     // chair
-    k.box(1.1, 0.18, 1, '#24505a', 0.5, 3.15, 0.5, 'plain', 0.08, 0, 0.5)
-    k.box(1.1, 1.3, 0.18, '#24505a', 0.74, 3.9, 0.92, 'plain', 0.08, -0.12, 0.5)
-    k.cyl(0.07, 0.07, 0.8, '#1d2426', 0.5, 2.7, 0.5)
-    k.cyl(0.5, 0.55, 0.08, '#1d2426', 0.5, 2.33, 0.5)
+    q.box(1.1, 0.18, 1, '#24505a', 0.5, 3.15, 0.5, 'plain', 0.08, 0, 0.5)
+    q.box(1.1, 1.3, 0.18, '#24505a', 0.74, 3.9, 0.92, 'plain', 0.08, -0.12, 0.5)
+    q.cyl(0.07, 0.07, 0.8, '#1d2426', 0.5, 2.7, 0.5)
+    q.cyl(0.5, 0.55, 0.08, '#1d2426', 0.5, 2.33, 0.5)
     // bookshelf, plant, floor lamp
-    k.box(2.6, 3.4, 0.7, '#6a432a', 2.9, 3.95, -3.2, 'plain', 0.03, 0, -0.6)
-    k.at(2.9, 2.2, -3.2, -0.6, () => { for (let r = 0; r < 3; r++) for (let j = 0; j < 9; j++) { const h = rnd(0.55, 0.82); k.box(0.2, h, 0.4, pick(['#9c3a22', '#24607a', '#d39a35', '#2f6d4c', '#e8e2cf']), -1 + j * 0.25, 0.35 + r * 1.08 + h / 2, 0.3, 'plain', 0.02) } })
-    k.cyl(0.42, 0.32, 0.6, '#b5563a', 4.7, 2.55, -1.5)
-    k.cyl(0.05, 0.05, 3, BRONZE, 1, 3.7, -4.3, 'metal')
-    k.cyl(0.25, 0.55, 0.6, '#ffd9a0', 1, 5.3, -4.3, 'lit')
+    q.box(2.6, 3.4, 0.7, '#6a432a', 2.9, 3.95, -3.2, 'plain', 0.03, 0, -0.6)
+    q.at(2.9, 2.2, -3.2, -0.6, () => { for (let r = 0; r < 3; r++) for (let j = 0; j < 9; j++) { const h = rnd(0.55, 0.82); q.box(0.2, h, 0.4, pick(['#9c3a22', '#24607a', '#d39a35', '#2f6d4c', '#e8e2cf']), -1 + j * 0.25, 0.35 + r * 1.08 + h / 2, 0.3, 'plain', 0.02) } })
+    q.cyl(0.42, 0.32, 0.6, '#b5563a', 4.7, 2.55, -1.5)
+    q.cyl(0.05, 0.05, 3, BRONZE, 1, 3.7, -4.3, 'metal')
+    q.cyl(0.25, 0.55, 0.6, '#ffd9a0', 1, 5.3, -4.3, 'lit')
+  })
+  k.at(X, Y, Z, 0.35, () => {
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; k.tube([[Math.cos(a) * 5.4, 1.4, Math.sin(a) * 5.4], [Math.cos(a) * 7, 0.6, Math.sin(a) * 7], [Math.cos(a) * 7.3, -0.6, Math.sin(a) * 7.3]], 0.22, '#5b6764', 'metal', 8) }
+    k.cyl(R + 0.5, R + 0.1, 0.9, '#c4c0b0', 0, 1.7, 0, 'paint', 0, 0, 0, 64)
+    k.torus(R + 0.45, 0.16, '#e08a22', 0, 1.75, 0, 'paint', Math.PI / 2, 0, 0, 80)
+    // plates and bolts round the rim
+    for (let i = 0; i < 60; i++) { const a = (i / 60) * 6.283; k.ball(0.06, '#8d8b80', Math.cos(a) * (R + 0.32), 2.15, Math.sin(a) * (R + 0.32), 'metal', 1, 0.6, 1) }
+    for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.283 + 0.1; k.box(0.06, 0.8, 0.05, '#cfccc0', Math.cos(a) * (R + 0.33), 1.7, Math.sin(a) * (R + 0.33), 'paint', 0.01, 0, Math.PI / 2 - a, 0) }
+    // dome ribs
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * 6.283 + 0.31, rib: number[][] = []
+      for (let j = 0; j <= 10; j++) rib.push([Math.cos(a) * R * Math.cos((j / 10) * 1.571), 2.1 + R * Math.sin((j / 10) * 1.571), Math.sin(a) * R * Math.cos((j / 10) * 1.571)])
+      k.tube(rib, 0.085, '#c4c0b0', 'paint', 24)
+      k.at(Math.cos(a) * R, 2.2, Math.sin(a) * R, Math.PI / 2 - a, () => {
+        k.box(0.52, 0.07, 0.42, '#d9d6ca', 0, 0, 0.02, 'paint', 0.02)
+        k.box(0.3, 0.4, 0.22, '#d9d6ca', 0, 0.2, -0.02, 'paint', 0.03)
+        for (const u of [-0.19, 0.19]) for (const v of [-0.12, 0.16]) k.cyl(0.035, 0.035, 0.06, '#7d7a6e', u, 0.05, v, 'metal', 0, 0, 0, 6)
+      })
+    }
+    k.torus(R * 0.71, 0.07, '#c4c0b0', 0, 2.1 + R * 0.707, 0, 'paint', Math.PI / 2, 0, 0, 64)
+    k.cyl(0.9, 1, 0.5, '#e08a22', 0, 2.1 + R + 0.1, 0, 'paint', 0, 0, 0, 32)
     // achievement board
-    k.panel(3, 1.5, canvasTexture(900, 450, (g, w, h) => {
-      g.fillStyle = '#e8e2cf'; g.fillRect(0, 0, w, h)
-      g.fillStyle = '#1f3a3a'; g.textAlign = 'center'
-      fit(g, 'AMAZON ML SUMMER SCHOOL', w * 0.86, 90, DISPLAY); g.fillText('AMAZON ML SUMMER SCHOOL', w / 2, 125)
-      fit(g, '2025, selected nationwide', w * 0.8, 58, TEXT, '700'); g.fillText('2025, selected nationwide', w / 2, 195)
-      g.fillRect(w * 0.2, 235, w * 0.6, 4)
-      fit(g, 'LEETCODE 1877', w * 0.8, 90, DISPLAY); g.fillText('LEETCODE 1877', w / 2, 325)
-      fit(g, '650+ solved, top 5.44% globally', w * 0.8, 58, TEXT, '700'); g.fillText('650+ solved, top 5.44% globally', w / 2, 395)
-    }), 0.4, 6.35, -2.8, { glow: 0.55 })
+    k.at(0.35, 6.02, -2.75, 0, () => {
+      k.box(3.3, 1.72, 0.12, '#4a2c18', 0, 0, -0.1, 'wood', 0.03)
+      for (const [w, h, y, { title: a, sub: b }] of [[3, 0.7, 0.4, signs.plaques[0]], [3, 0.7, -0.4, signs.plaques[1]]] as const)
+        engraved(k, w, h, (W, H) => [{ text: a, x: W / 2, y: H * 0.41, size: H * 0.42, max: W * 0.84, track: 0.02 }, { text: b, x: W / 2, y: H * 0.74, size: H * 0.21, max: W * 0.8, track: 0.06, bold: 0.045 }], 0, y, -0.02, { glow: 0.12, px: 300 })
+      for (const x of [-1.3, 1.3]) k.tube([[x, 0.86, -0.1], [x * 0.9, 1.5, 0.2]], 0.025, '#5b4a30', 'metal', 4)
+    })
     tunnel(k, R)
   })
   // his portrait, taken under water; the dry one is in the panel that opens on a scan
@@ -354,8 +368,8 @@ function habitat(k: Kit, group: THREE.Group, solids: Solid[]) {
 /** Lights of three places that never see each other. One real light stands in for whichever is nearest:
  *  every light in the scene is paid for by every pixel. */
 const LAMPS: THREE.PointLight[] = []
-const BIG = 1.55 // the beacon is a landmark: it has to read from across the basin
-function beacon(k: Kit, solids: Solid[]) {
+export const BIG = 1.55 // the beacon is a landmark: it has to read from across the basin
+function beacon(k: Kit, q: Kit, solids: Solid[]) {
   const [X, Y, Z] = BEACON
   k.pose(new THREE.Matrix4().makeScale(BIG, BIG, BIG).setPosition(X, Y, Z), () => {
     k.cyl(5, 5.8, 1, MARBLE[1], 0, 0.3, 0, 'stone', 0, 0, 0, 48)
@@ -363,18 +377,19 @@ function beacon(k: Kit, solids: Solid[]) {
     for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.283 + 0.5; k.tube([[Math.cos(a) * 3, 1.4, Math.sin(a) * 3], [Math.cos(a) * 1.5, 6, Math.sin(a) * 1.5], [Math.cos(a) * 0.35, 12, Math.sin(a) * 0.35]], 0.16, '#d98a24', 'paint', 12) }
     for (let i = 1; i < 6; i++) k.torus(2.75 - i * 0.44, 0.07, '#d98a24', 0, 1.4 + i * 2, 0, 'paint', Math.PI / 2, 0, 0, 32)
     k.cyl(0.07, 0.07, 5, '#dcd8c8', 0, 14, 0, 'metal')
-    k.geo(new THREE.SphereGeometry(1.8, 32, 12, 0, Math.PI * 2, 0, 0.9), '#e4e2d8', 'paint', 1.3, 8.6, 1, 2.2, 0, -0.3)
+    k.geo(new THREE.SphereGeometry(1.8, 32, 12, 0, Math.PI * 2, 0, 0.9), '#c4c0b0', 'paint', 1.3, 8.6, 1, 2.2, 0, -0.3)
     // console
-    k.box(3.4, 1.9, 1.4, '#e08a22', 0, 2.4, 3, 'paint', 0.12, -0.12)
-    k.panel(2.8, 1.25, canvasTexture(840, 375, (g, w, h) => {
-      g.fillStyle = '#0b2f36'; g.fillRect(0, 0, w, h)
-      g.fillStyle = '#ffd36b'; g.textAlign = 'center'
-      fit(g, 'CONTACT', w * 0.8, 150, DISPLAY); g.fillText('CONTACT', w / 2, 165)
-      fit(g, 'CHANNEL OPEN', w * 0.7, 70, TEXT, '800'); g.fillText('CHANNEL OPEN', w / 2, 240)
-      g.strokeStyle = '#8fd0b4'; g.lineWidth = 6; g.beginPath()
-      for (let x = 60; x < w - 60; x += 4) g.lineTo(x, 305 + Math.sin(x * 0.06) * 26 * Math.sin((x / w) * 3.14))
-      g.stroke()
-    }), 0, 2.52, 3.72, { rx: -0.12, glow: 0.85 })
+    q.pose(new THREE.Matrix4().makeScale(BIG, BIG, BIG).setPosition(X, Y, Z), () => q.box(3, 1.9, 1.4, '#6f7f5c', 0, 3, 3, 'paint', 0.12))
+    k.box(3.5, 0.62, 1.9, '#5f6a63', 0, 1.75, 3, 'paint', 0.04)
+    for (const x of [-1.6, 1.6]) for (const z of [2.2, 3.8]) k.cyl(0.07, 0.07, 0.1, '#3a3a34', x, 2.08, z, 'metal', 0, 0, 0, 6)
+    for (const s of [-1, 1]) k.cyl(0.06, 0.06, 3.4, '#5b5a4c', s * 1.5, 3.5, 2.12, 'metal')
+    k.box(3.5, 1.06, 0.07, '#3a4640', 0, 4.9, 2.2, 'metal', 0.02)
+    const board: [number, number][] = [[0.03, 0.1], [0.97, 0.1], [0.03, 0.9], [0.97, 0.9], [0.5, 0.06]]
+    face(k, stencil(3.4, 0.96, 260, (W, H) => [
+      { text: signs.beacon.title, x: W / 2, y: H * 0.41, size: H * 0.68, max: W * 0.8, font: STENCIL, weight: '800', track: 0.08 },
+      { text: signs.beacon.sub, x: W / 2, y: H * 0.79, size: H * 0.22, max: W * 0.7, font: STENCIL, weight: '800', track: 0.18 },
+    ], { bolts: board, frame: 0.022 }), { kind: 'enamel', w: 3.4, h: 0.96, col: '#12343c', second: '#e2cf9b', glow: 0.3 }, 0, 4.9, 2.24)
+    for (const [u, v] of board) k.ball(0.035, '#4a4436', (u - 0.5) * 3.4, 4.9 + (v - 0.5) * 0.96, 2.245, 'metal', 1, 1, 0.6)
   })
   // it tapers, so what stops you tapers with it
   solids.push({ x: X, z: Z, hx: 5.4, hz: 5.8, top: Y + 5 }, { x: X, z: Z, hx: 2.8, hz: 3, top: Y + 8.5 }, { x: X + 1, z: Z + 0.6, hx: 2.6, hz: 2.6, top: Y + 14 }, { x: X, z: Z, hx: 0.7, hz: 0.7, top: Y + 21 })
@@ -466,6 +481,7 @@ function sand(lite: boolean) {
     m.userData.murk = true
     bed.add(m)
   }
+  bed.add(farBed(mat, W / 2, 60 - H))
   return bed
 }
 
@@ -473,7 +489,8 @@ function sand(lite: boolean) {
 export async function buildWorld(onProgress: (p: number) => void, alive: () => boolean, lite = false): Promise<World | null> {
   reseed(7)
   const group = new THREE.Group(), solids: Solid[] = [], spots: Spot[] = [], wilds: Spot[] = []
-  let rings: THREE.Object3D[] = [], first = new THREE.Object3D(), ribs = new THREE.Object3D()
+  let rings: THREE.Object3D[] = [], first = new THREE.Object3D(), ribs = new THREE.Object3D(), far = new THREE.Object3D()
+  const simple = new Kit()
   const zone = (fn: (k: Kit) => void, built = OLD) => () => { const k = new Kit(); if (!built) k.wild = wilds; fn(k); group.add(k.build(24)) }
   const beaconLamp = new THREE.MeshBasicMaterial({ color: '#ff5a36' })
   const wreckLamp = new THREE.PointLight('#ffb866', 0, 24, 1.3)
@@ -491,12 +508,14 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
     zone((k) => { wild(k, -90, -155, 0.2, 1, OLD ? undefined : spots); reseed(1753848134) }),
     zone((k) => temple(k, solids)),
     zone((k) => wild(k, -155, -235, 0.5)),
-    zone((k) => habitat(k, group, solids)),
-    zone((k) => beacon(k, solids)),
+    zone((k) => habitat(k, simple, group, solids)),
+    zone((k) => beacon(k, simple, solids)),
+    () => void group.add(simple.build()),
     zone((k) => wild(k, -235, -300, 0.7)),
     zone((k) => wild(k, -300, EDGE + 6, 1, 1.7)),
     zone((k) => { ribs = abyss(k, solids, beaconLamp) }),
     zone((k) => { first = plain(k, solids) }),
+    () => void group.add(far = outer(solids, wilds, beaconLamp)),
   ]
   for (let i = 0; i < steps.length; i++) {
     steps[i]()
@@ -511,7 +530,7 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
   const glow = new THREE.PointLight('#ffb37a', 120, 52, 1.35)
   glow.position.set(BEACON[0] - 3, BEACON[1] + 15, BEACON[2] + 12)
   LAMPS.push(glow)
-  return { group, solids, rings, beaconLamp, wreckLamp, lamps: LAMPS, spots, wild: wilds, first, ribs,
+  return { group, solids, rings, beaconLamp, wreckLamp, lamps: LAMPS, spots, wild: wilds, first, ribs, landmarks: [far], simple: simple.group,
     spare: (ship) => zone((k) => {
       if (ship) wreck(k, [], false)
       for (const s of ship ? spots : wilds) if (s.kind === 'rock') rock(k, s.x, s.y, s.z, s.s, s.tall); else if (s.kind === 'weed') weed(k, s.x, s.y, s.z, s.s); else if (s.kind === 'coral') coral(k, s.x, s.y, s.z, s.s, s.glow)

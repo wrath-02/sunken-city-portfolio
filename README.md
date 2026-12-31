@@ -52,16 +52,19 @@ The contact form uses [Web3Forms](https://web3forms.com). Copy `.env.example` to
 - **three.js**, used directly, for the world. The title screen appears first and the 3D code loads behind it.
 - **Zustand** for the state shared between the game and the interface.
 - **Built in code:** the city, the submarine, the jellyfish and the two giants at the gate. Signs and carvings are painted onto canvases.
-- **Real surfaces and scans.** Marble, bronze and paint wear by shader, from photographed surfaces: verdigris in the hollows, streaks down the walls, shells in patches. The ship, stones, corals, fish, temple lions, frieze, capitals and fallen colossus are 3D scans and artist-made models, simplified, swapped for lighter copies at a distance, and loaded in the background (about 25 MB, 10 MB on phones). Add `?old` to the address to see the city without them. Thank you to [everyone who made them](public/models/CREDITS.md).
+- **Real surfaces and scans.** Marble, bronze and paint wear by shader, from photographed surfaces: verdigris in the hollows, streaks down the walls, shells in patches. The ship, stones, corals, fish, temple lions, frieze, capitals and fallen colossus are 3D scans and artist-made models, simplified, swapped for lighter copies at a distance, and loaded in the background (about 28 MB, 11 MB on phones). Add `?old` to the address to see the city without them. Thank you to [everyone who made them](public/models/CREDITS.md).
 - **Real animals past the last line.** The megalodon is a sculpted great white with rows of a real, scanned megalodon tooth; the unknown creature is a real fish, the warasubo eel goby, bent along its own trail; K-129 is this game's own submarine, crushed and rusted by code, under one of those teeth. The whale skeleton, spider crab, giant isopod and stingrays are scans too.
+- **Nothing is printed.** Names are cut into the marble with a V-shaped groove that catches the light, engraved and waxed in brass, or stencilled on steel that has rusted since. Each letter is set a hair out of line, by hand rather than by keyboard. The habitat is furnished with scanned furniture, and a radar set stands at the beacon.
 - **Real sound.** Down to the habitat you hear only the submarine. After it come NOAA's underwater recordings: whales slowed down until they sound far too big, and breaking ice. The megalodon is a seal, a pilot whale and a humpback, slowed down. Her bite is mixed from National Park Service recordings of sea lions, killer whales, a humpback and a feeding grizzly. Each has a synthesised stand-in if it cannot load. [Sources](public/sounds/CREDITS.md).
+- **Every text in one place.** What VEX says, what the signs say, every button and panel, and the résumé data are JSON files in [`src/content`](src/content/README.md). Change a line there and it changes in the city.
 - **No pauses.** Every material, shape and texture is drawn once out of sight before it is needed, so nothing compiles mid-dive. Scenery is cut into strips and left out once it is behind you or lost in the murk. The game paces itself to the screen, and only simplifies the picture if the machine cannot keep up.
 - **Custom shaders** for the light on the seabed, the swaying weeds and the swimming animals, with ambient occlusion from [N8AO](https://github.com/N8python/n8ao).
 - **It adapts to the machine.** Picture quality steps down by itself if frames are slow, and reduced-motion settings are respected.
 
 ```
 src/
-  data/        Skills, projects, jobs and profile: all the content
+  content/     Every text on the site, as JSON. Start here to change words
+  data/        The same skills, projects and jobs with their types
   game/
     engine.ts    Main loop, submarine, camera, autopilot
     layout.ts    Where everything is, worked out from the data
@@ -74,8 +77,10 @@ src/
     sound.ts     What you hear, and when
     surface.ts   How stone, metal and paint age
     real.ts, reef.ts, relics.ts, deep.ts    Scanned models, and where they go
+    room.ts                                 The habitat's furniture and the beacon's radar
+    sign.ts                                 Carved, engraved and stencilled lettering
     store.ts     Shared state
-    abyss.ts, aliens.ts, mega.ts    Better found by diving
+    abyss.ts, outer.ts, aliens.ts, mega.ts    Better found by diving
   hud/         Menus, panels, logbook, contact form, touch controls
   recruiter/   The plain résumé page
 ```

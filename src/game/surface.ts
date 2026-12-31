@@ -51,10 +51,10 @@ export const TILT = `
 
 /* ---- photographed surfaces: flat grey until the pictures arrive ---- */
 export const flat = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); t.needsUpdate = true; return t }
-export const surfaces = { uMarble: { value: flat() as THREE.Texture }, uPatina: { value: flat() as THREE.Texture }, uCrust: { value: flat() as THREE.Texture } }
+export const surfaces = { uMarble: { value: flat() as THREE.Texture }, uPatina: { value: flat() as THREE.Texture }, uCrust: { value: flat() as THREE.Texture }, uEnamel: { value: flat() as THREE.Texture } }
 export async function loadSurfaces(renderer: THREE.WebGLRenderer, lite: boolean) {
   const dir = lite ? '/models/lite/' : '/models/'
-  const names = [['uMarble', 'marble'], ['uPatina', 'patina'], ['uCrust', 'crust']] as const, got = await Promise.all(names.map(([, n]) => picture(`${dir}${n}.webp`)))
+  const names = [['uMarble', 'marble'], ['uPatina', 'patina'], ['uCrust', 'crust'], ['uEnamel', 'enamel']] as const, got = await Promise.all(names.map(([, n]) => picture(`${dir}${n}.webp`)))
   for (const [i, t] of got.entries()) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping
     t.anisotropy = lite ? 2 : 4
@@ -109,13 +109,15 @@ const METAL = `
 const PAINT = `
   { vec3 w=sides(oN);
     vec3 q=vec3(texture2D(uN,oP.xz*.05+oP.y*vec2(.04,.053)).r, texture2D(uN,vec2(oP.x+oP.z,oP.y*.09)*.28).g, texture2D(uN,oP.xz*.6+oP.y*vec2(.4,.33)).b);
-    vec4 a=laid(uPatina,oP*.4,w); float up=inverseTransformDirection(normal,viewMatrix).y;
-    float chip=smoothstep(.62,.68,q.x*.5+q.z*.22+(1.-a.w)*.3), run=smoothstep(.62,.95,q.y*.8+q.x*.25)*(1.-smoothstep(.3,.9,abs(up)));
-    diffuseColor.rgb*=mix(.72,1.05,smoothstep(.2,.7,q.x*.6+q.z*.4));
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.07,.026),run*.55);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.055,.03)*(.5+a.w),chip*.85);
+    // a photographed coat of old enamel: how sound it is in w, and where it has lifted
+    vec4 a=laid(uEnamel,oP*.31,w); float up=inverseTransformDirection(normal,viewMatrix).y;
+    float t=mix(.05,.52,smoothstep(.42,.85,q.x*.75+q.z*.25)), chip=1.-smoothstep(t-.045,t+.05,a.w), run=smoothstep(.6,.95,q.y*.8+q.x*.25)*(1.-smoothstep(.3,.9,abs(up)));
+    diffuseColor.rgb*=mix(.66,1.04,smoothstep(.2,.7,q.x*.6+q.z*.4));
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.38,.2),max(smoothstep(t+.26,t,a.w)*.8,run*.6));
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.03,.015,.01),vec3(.17,.062,.02),q.z),chip);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.3,.31,.26),smoothstep(.8,1.,up+(q.z-.5)*.3)*.3);
-    roughnessFactor=mix(roughnessFactor+.12*q.x,.9,max(chip,run*.7)); }`
+    normal=tilt(normal,a.xyz*(.12+.5*chip)*smoothstep(60.,8.,length(vViewPosition)),oP*uSize,-vViewPosition,faceDirection);
+    roughnessFactor=mix(roughnessFactor+.12*q.x,.92,max(chip,run*.6)); }`
 
 /** phones get one look-up of each picture instead of two */
 let cheap = false
@@ -129,7 +131,7 @@ export function aged<T extends THREE.MeshStandardMaterial>(m: T, kind: 'stone' |
     Object.assign(s.uniforms, surfaces, { uN: blotch() })
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 oP,oN; varying float uSize;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\noP=position; oN=normal; uSize=length(modelMatrix[0].xyz);')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 oP,oN; varying float uSize; uniform sampler2D uN,uMarble,uPatina,uCrust; float green,shelled;${LAID}${TILT}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 oP,oN; varying float uSize; uniform sampler2D uN,uMarble,uPatina,uCrust,uEnamel; float green,shelled;${LAID}${TILT}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${{ stone: STONE, metal: METAL, paint: PAINT }[kind].replace(/if\(near>\.0\)[^;]*;/, (x) => (cheap ? 'b=a;' : x))}`)
   }
   m.customProgramCacheKey = () => 'aged' + kind

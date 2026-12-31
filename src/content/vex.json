@@ -1,0 +1,25 @@
+{
+  "name": "VEX",
+  "zones": {
+    "hero": "This is VEX, your onboard computer. The city below belongs to Anshul. Everything he has built is still down here.",
+    "skills": "Twelve stone tablets, one skill on each. Pull up beside any of them and scan it.",
+    "projects": "A galleon, went down with her treasure aboard. Each chest holds one of Anshul’s projects.",
+    "experience": "The temple keeps the work record. One bronze door for each job.",
+    "about": "Power is still on in there. This is where Anshul lives when he is not shipping code.",
+    "contact": "End of the line. The beacon still transmits, so you can send Anshul a message."
+  },
+  "lines": {
+    "edge": "That was the last line of exploration. No map out here, and the signal is fading.",
+    "lost": "I am losing the surface. Turn back while I can still hear you.",
+    "bounds": "Nothing that way but rock and cold current. I’m bringing us round.",
+    "call": "Wait. There is one signal, a long way ahead. It is using our own call sign.",
+    "wreck": "That is {lost}. They told me it was never launched.",
+    "pass": "Two lights, straight ahead. They are not on any chart. Did they just blink?",
+    "flee": "The lights are backing away from us. Nothing that big should be afraid.",
+    "missed": "It missed us. The hull is holding. I can’t see where it",
+    "whole": "That was the last one. The logbook is full.",
+    "stirs": "Hold on. Something is moving under the sand by the wreck.",
+    "hoard": "One more chest, and it was under us the whole time.",
+    "reborn": "This is VEX, now aboard {vessel}. {last} is not coming back. Same city, same rule. Stay on this side of the last line, where there is a signal."
+  }
+}

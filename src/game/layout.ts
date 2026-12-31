@@ -1,3 +1,4 @@
+import { LOST, fill, ui } from '../content'
 import { skills } from '../data/skills'
 import { projects, treasure } from '../data/projects'
 import { experience } from '../data/experience'
@@ -9,7 +10,7 @@ export type Vec3 = [number, number, number]
 
 const KNOTS: [number, number][] = [
   [60, 0], [-58, 0], [-90, -16], [-142, -16], [-174, -38],
-  [-232, -38], [-254, -52], [-280, -52], [-314, -82], [-440, -82], [-580, -90], [-660, -94], [-780, -98], [-1100, -106],
+  [-232, -38], [-254, -52], [-280, -52], [-314, -82], [-440, -82], [-580, -90], [-660, -94], [-780, -98], [-1100, -106], [-1420, -118],
 ]
 const smooth = (t: number) => t * t * (3 - 2 * t)
 
@@ -30,11 +31,23 @@ export function baseFloor(z: number) {
 const ramp = (z: number, from: number, to: number) => smooth(Math.max(0, Math.min(1, (from - z) / (from - to))))
 /** Past the edge the valley runs on, narrows to a pass, and behind the pass the
  *  walls fall away into open black water: the plain where K-129 lies. */
-const PASS_IN = EDGE - 104, PASS_OUT = EDGE - 176, PLAIN = EDGE - 216
-/** Half width of the valley. It opens into a wide basin around the beacon. */
+const PASS_IN = EDGE - 104, PASS_OUT = EDGE - 176
+export const PLAIN = EDGE - 216
+/** where the last stretch of open water ends, and how far to either side the floor is laid */
+export const FAR_END = EDGE - 970, BED = 280
+/** Half width of the valley. It opens into a wide basin around the beacon, and into another
+ *  behind the last line. */
 export function valley(z: number) {
   if (z > EDGE) return 34 + 24 * ramp(z, -292, -326) * (1 - ramp(z, -400, EDGE))
-  return 34 - 17 * ramp(z, PASS_IN, EDGE - 148) + 20 * ramp(z, PASS_OUT, PLAIN)
+  return 34 + 54 * ramp(z, EDGE - 10, EDGE - 48) * (1 - ramp(z, EDGE - 92, EDGE - 136)) - 12 * ramp(z, PASS_IN, EDGE - 148) + 170 * ramp(z, PASS_OUT, PLAIN)
+}
+
+/** How far to either side the sub may go. Mostly the canyon walls decide; the open plain
+ *  has a wide round edge of its own. */
+export function roam(z: number) {
+  if (z > EDGE) return Math.max(40, valley(z) - 2)
+  if (z > PLAIN - 20) return 160
+  return 160 * Math.sqrt(Math.max(0.05, 1 - Math.max(0, (FAR_END + 170 - z) / 175) ** 2))
 }
 
 /** the habitat's sleeping quarters, which sit in a hollow cut into the canyon wall */
@@ -48,8 +61,10 @@ export function floorAt(x: number, z: number) {
   const n = Math.sin(x * 0.13 + z * 0.05) * Math.cos(z * 0.11 - x * 0.04)
   const open = 1 - ramp(z, PASS_OUT, PLAIN)
   const crag = Math.sin(z * 0.21 + x * 0.1) * 1.6 + Math.sin(z * 0.47) * 0.8
+  // the open plain rolls a little, away from the middle
+  const swell = open < 1 ? (1 - open) * smooth(Math.max(0, Math.min(1, (Math.abs(x) - 34) / 50))) * 2.6 * (Math.sin(x * 0.047 + z * 0.021) * Math.cos(z * 0.036 - x * 0.012) + 0.5 * Math.sin(x * 0.11 - z * 0.07)) : 0
   return (
-    baseFloor(z) + 0.05 * Math.sin(x * 1.3 + z * 0.6) +
+    baseFloor(z) + swell + 0.05 * Math.sin(x * 1.3 + z * 0.6) +
     dug * Math.min(side, 14) * 0.07 * (1 + n) +
     dug * open * Math.min(wall * 1.5 + (wall > 0 ? crag * Math.min(1, wall / 4) : 0), z > EDGE ? 34 : 34 + Math.min(26, EDGE - z))
   )
@@ -71,22 +86,15 @@ export interface Zone {
   heading: number
   /** zone begins once the sub is past this z */
   from: number
-  line: string
 }
 
 export const ZONES: Zone[] = [
-  { id: 'hero', name: 'City gate', holds: 'Start', stop: [0, 4, 19], heading: 0, from: 999,
-    line: 'This is VEX, your onboard computer. The city below belongs to Anshul. Everything he has built is still down here.' },
-  { id: 'skills', name: 'Avenue of tablets', holds: 'Skills', stop: [0, 3.6, -7], heading: 0, from: -6,
-    line: 'Twelve stone tablets, one skill on each. Pull up beside any of them and scan it.' },
-  { id: 'projects', name: 'The shipwreck', holds: 'Projects', stop: [-1, -11, -94], heading: 0, from: -72,
-    line: 'A galleon, went down with her treasure aboard. Each chest holds one of Anshul’s projects.' },
-  { id: 'experience', name: 'The temple', holds: 'Experience', stop: [0, -31, -176], heading: 0, from: -152,
-    line: 'The temple keeps the work record. One bronze door for each job.' },
-  { id: 'about', name: 'The habitat', holds: 'About', stop: [-13, -46, -250], heading: 0.57, from: -230,
-    line: 'Power is still on in there. This is where Anshul lives when he is not shipping code.' },
-  { id: 'contact', name: 'The beacon', holds: 'Contact', stop: [2, -73, -330], heading: 0, from: -292,
-    line: 'End of the line. The beacon still transmits, so you can send Anshul a message. One rule: stay on this side of the last line. Nobody has explored past it, and the dark out there isn’t empty.' },
+  { id: 'hero', ...ui.places.hero, stop: [0, 4, 19], heading: 0, from: 999 },
+  { id: 'skills', ...ui.places.skills, stop: [0, 3.6, -7], heading: 0, from: -6 },
+  { id: 'projects', ...ui.places.projects, stop: [-1, -11, -94], heading: 0, from: -72 },
+  { id: 'experience', ...ui.places.experience, stop: [0, -31, -176], heading: 0, from: -152 },
+  { id: 'about', ...ui.places.about, stop: [-13, -46, -250], heading: 0.57, from: -230 },
+  { id: 'contact', ...ui.places.contact, stop: [2, -73, -330], heading: 0, from: -292 },
 ]
 
 /** The sub's clear path through the city; autopilot follows it. */
@@ -127,7 +135,7 @@ export const TABLET_GAP = Math.min(7, 42 / Math.max(1, Math.ceil(skills.length /
 const tablets: Discovery[] = skills.map((s, i) => {
   const side = i % 2 ? 1 : -1
   return {
-    id: `skill:${s.id}`, ref: s.id, kind: 'skill', zone: 'skills', title: s.name, prompt: `Scan the ${s.name} tablet`,
+    id: `skill:${s.id}`, ref: s.id, kind: 'skill', zone: 'skills', title: s.name, prompt: fill(ui.finds.skill.prompt, { name: s.name }),
     at: [side * 7.6, 3.3, -14 - Math.floor(i / 2) * TABLET_GAP], face: -side * (Math.PI / 2 - 0.5), size: [3.6, 2.2], dist: 6.4, reach: 8.6,
   }
 })
@@ -136,7 +144,7 @@ const F = -16
 const CRATES: [number, number, number, number][] = [[-9.6, F + 1.5, -107.2, 0.42], [-1.6, F + 1.5, -108.2, 0.1], [5.8, F + 1.5, -106.6, -0.14], [13, F + 1.5, -103.8, -0.5],
   [-16.6, F + 1.9, -105.4, 0.66], [2.2, F + 5.2, -112, 0], [10.4, F + 5, -110.4, -0.3]]
 const containers: Discovery[] = projects.map((p, i) => ({
-  id: `project:${p.id}`, ref: p.id, kind: 'project', zone: 'projects', title: p.title, prompt: `Open the ${p.title} chest`,
+  id: `project:${p.id}`, ref: p.id, kind: 'project', zone: 'projects', title: p.title, prompt: fill(ui.finds.project.prompt, { name: p.title }),
   at: [CRATES[i % 7][0], CRATES[i % 7][1], CRATES[i % 7][2]], face: CRATES[i % 7][3], size: [6, 2.6], dist: 9, reach: 15,
 }))
 
@@ -149,7 +157,7 @@ function doorSpot(i: number): Pick<Discovery, 'at' | 'face' | 'size' | 'dist' | 
   return { at: [x, floorAt(x, z) + 4.6, z], face: -side * 1.05, size: [4.6, 6.4], dist: 10, reach: 15 }
 }
 const doors: Discovery[] = experience.map((e, i) => ({
-  id: `job:${e.id}`, ref: e.id, kind: 'job', left: i > 0, zone: 'experience', title: e.company, prompt: `Open the ${e.company.replace(/\s*\(.*\)/, '')} door`,
+  id: `job:${e.id}`, ref: e.id, kind: 'job', left: i > 0, zone: 'experience', title: e.company, prompt: fill(ui.finds.job.prompt, { name: e.company.replace(/\s*\(.*\)/, '') }),
   ...doorSpot(i),
 }))
 
@@ -160,20 +168,22 @@ export const BEACON: Vec3 = [8, -82, -364]
 
 /** where K-129 ended up */
 export const WRECK: Vec3 = [0, -94.4, EDGE - 430]
+/** the head at the end of the road */
+export const HEAD: Vec3 = [0, 0, WRECK[2] - 322]
 
 /** the last chest lies under the sand on the open side of the wreck, and comes up when everything else is found */
 const HOARD: [number, number] = [21.5, -94.5]
 export const TREASURE: Discovery = {
-  id: `project:${treasure.id}`, ref: treasure.id, kind: 'project', zone: 'projects', title: treasure.title, prompt: 'Open the new chest', hidden: true,
+  id: `project:${treasure.id}`, ref: treasure.id, kind: 'project', zone: 'projects', title: treasure.title, prompt: ui.finds.treasure.prompt, hidden: true,
   at: [HOARD[0], floorAt(...HOARD) + 1.4, HOARD[1]], face: -0.95, size: [6, 2.6], dist: 9, reach: 15,
 }
 
 export const DISCOVERIES: Discovery[] = [
   ...tablets, ...containers, TREASURE, ...doors,
-  { id: 'about:me', ref: 'me', kind: 'about', zone: 'about', title: 'About Anshul', prompt: 'Look inside the habitat', at: [HAB[0], HAB[1] + 4.2, HAB[2] + 1], face: 0.35, size: [9, 6], dist: 13, reach: 20 },
-  { id: 'contact:beacon', ref: 'beacon', kind: 'contact', zone: 'contact', title: 'Send a message', prompt: 'Transmit from the beacon', at: [BEACON[0], BEACON[1] + 8.5, BEACON[2]], face: 0, size: [8, 12.5], dist: 21, reach: 36 },
-  { id: 'secret:zyrex', ref: 'zyrex', kind: 'secret', zone: 'contact', title: 'Unknown creature', prompt: 'Scan… whatever that is', at: [0, -999, 0], face: 0, size: [6, 4], dist: 15, reach: 18 },
-  { id: 'wreck:matsya-01', ref: 'matsya-01', kind: 'wreck', zone: 'contact', title: 'K-129', prompt: 'Read what is left of its log', at: [WRECK[0], WRECK[1] + 1.6, WRECK[2]], face: 0, size: [11, 5], dist: 11, reach: 21 },
+  { id: 'about:me', ref: 'me', kind: 'about', zone: 'about', ...ui.finds.about, at: [HAB[0], HAB[1] + 4.2, HAB[2] + 1], face: 0.35, size: [9, 6], dist: 13, reach: 20 },
+  { id: 'contact:beacon', ref: 'beacon', kind: 'contact', zone: 'contact', ...ui.finds.contact, at: [BEACON[0], BEACON[1] + 8.5, BEACON[2]], face: 0, size: [8, 12.5], dist: 21, reach: 36 },
+  { id: 'secret:zyrex', ref: 'zyrex', kind: 'secret', zone: 'contact', ...ui.finds.zyrex, at: [0, -999, 0], face: 0, size: [6, 4], dist: 15, reach: 18 },
+  { id: 'wreck:matsya-01', ref: 'matsya-01', kind: 'wreck', zone: 'contact', title: LOST, ...ui.finds.wreck, at: [WRECK[0], WRECK[1] + 1.6, WRECK[2]], face: 0, size: [11, 5], dist: 11, reach: 21 },
 ]
 /** Where the marker floats over each stop, and the z at which that stop lies behind you.
  *  The marker stays on a stop until you are past it, and only then moves to the next. */

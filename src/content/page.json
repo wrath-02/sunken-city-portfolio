@@ -1,0 +1,117 @@
+{
+  "title": "Anshul Kumar — Software Development Engineer | Sunken City",
+  "description": "Anshul Kumar is a Software Development Engineer (SDE) working across React, React Native, Node.js, Python, and ML. Pilot a submarine through a sunken city to find his web, mobile, and backend work.",
+  "keywords": "Anshul Kumar, Software Development Engineer, Full Stack Developer, Software Engineer, SDE, React Developer, React Native Developer, Node.js, Python, TypeScript, JavaScript, Java, MongoDB, AWS, web developer portfolio, software engineer portfolio",
+  "author": "Anshul Kumar",
+  "siteName": "Sunken City",
+  "shareTitle": "Anshul Kumar — Software Development Engineer",
+  "shareText": "A portfolio at the bottom of the sea. Take the submarine down and find the work of a React Native / Python / Java developer.",
+  "shareImageAlt": "A yellow submarine before the domed gate of a sunken city, between two giant bronze Atlantean statues",
+  "xText": "A portfolio at the bottom of the sea. Take the submarine down and find the work of a React / Java / Python developer.",
+  "structured": {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Person",
+        "@id": "https://anshulnexus.vercel.app/#person",
+        "name": "Anshul Kumar",
+        "url": "https://anshulnexus.vercel.app/",
+        "image": "https://anshulnexus.vercel.app/anshul-kumar.jpg",
+        "jobTitle": "Software Development Engineer",
+        "email": "mailto:anshulkr0104@gmail.com",
+        "description": "Software Development Engineer working across React, React Native, Node.js, Python, Java, and the cloud — from web and mobile interfaces to the services behind them.",
+        "hasOccupation": {
+          "@type": "Occupation",
+          "name": "Software Development Engineer",
+          "skills": "React, React Native, Node.js, Python, TypeScript, JavaScript, Java, Flask, MongoDB, MySQL, AWS"
+        },
+        "alumniOf": {
+          "@type": "CollegeOrUniversity",
+          "name": "G.L Bajaj Institute of Technology and Management"
+        },
+        "knowsAbout": [
+          "Full Stack Development",
+          "Software Engineering",
+          "React",
+          "React Native",
+          "Node.js",
+          "Python",
+          "TypeScript",
+          "JavaScript",
+          "Java",
+          "Flask",
+          "REST APIs",
+          "WebSockets",
+          "MongoDB",
+          "MySQL",
+          "AWS",
+          "Data Structures and Algorithms",
+          "Machine Learning"
+        ],
+        "sameAs": [
+          "https://github.com/wrath-02",
+          "https://www.linkedin.com/in/anshulkr0104/"
+        ]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://anshulnexus.vercel.app/#website",
+        "url": "https://anshulnexus.vercel.app/",
+        "name": "Sunken City — Anshul Kumar",
+        "description": "An interactive 3D portfolio for Software Development Engineer Anshul Kumar, explored by submarine.",
+        "inLanguage": "en",
+        "publisher": {
+          "@id": "https://anshulnexus.vercel.app/#person"
+        }
+      },
+      {
+        "@type": "ProfilePage",
+        "@id": "https://anshulnexus.vercel.app/#profilepage",
+        "url": "https://anshulnexus.vercel.app/",
+        "name": "Anshul Kumar — Software Development Engineer",
+        "isPartOf": {
+          "@id": "https://anshulnexus.vercel.app/#website"
+        },
+        "mainEntity": {
+          "@id": "https://anshulnexus.vercel.app/#person"
+        },
+        "about": {
+          "@id": "https://anshulnexus.vercel.app/#person"
+        },
+        "inLanguage": "en"
+      }
+    ]
+  },
+  "plain": [
+    "# Anshul Kumar — Software Development Engineer",
+    "I'm Anshul Kumar, a Software Development Engineer (SDE) who works across the whole stack — React and React Native on the front, Node.js, Flask, REST APIs and databases on the back, with strong CS fundamentals (DSA, machine learning). This site is a sunken city in 3D that you explore by submarine; enable JavaScript to dive in, or open the <a href=\"/anshul-kumar-resume.pdf\">résumé (PDF)</a>.",
+    "## Experience",
+    [
+      "<strong>Software Development Engineer — Baazi Games</strong> (Jul 2025 – Present): built an i18n system for 200,000+ users across 10+ languages, architected 25+ React Native screen flows across 3 production apps, shipped full-stack features end-to-end, and built a game-testing automation framework + CI pipelines.",
+      "<strong>Development Intern — Steel Authority of India (SAIL)</strong> (May–Jun 2025): built a full-stack bill-processing web app with authentication and Tesseract-OCR data extraction at 85% accuracy."
+    ],
+    "## Skills",
+    [
+      "Languages — JavaScript, TypeScript, Python, Java",
+      "Frontend — React, React Native, Tailwind CSS",
+      "Backend &amp; Cloud — Node.js, Flask, REST APIs, AWS (S3, DynamoDB)",
+      "Databases — MongoDB, MySQL",
+      "Specializations — Data Structures &amp; Algorithms, WebSockets, Web/App development, Machine Learning"
+    ],
+    "## Selected Projects",
+    [
+      "<strong><a href=\"https://kaido-editor.vercel.app\">Kaido</a></strong> — a fast, Claude-first code editor for macOS and Windows (Rust, GPUI), his fork of Kade, which is built on Zed.",
+      "<strong>Doc Fusion</strong> — an AI research-summarization platform (Python, Streamlit, Gemini API, Milvus) that turns multi-PDF uploads into structured IEEE/Arxiv-style papers.",
+      "<strong>BGMI Tournaments</strong> — a full-stack web app (React, Node.js, MongoDB, Tailwind) for organizing and joining esports tournaments, with OTP auth, Razorpay payments, and automated email notifications.",
+      "<strong>Cyber Dev City</strong> — his previous portfolio, an explorable cyberpunk city (React, TypeScript, Three.js, react-three-fiber)."
+    ],
+    "## Education &amp; Achievements",
+    [
+      "B.Tech, Computer Science &amp; Engineering — G.L Bajaj ITM, Greater Noida (2022–2026)",
+      "Amazon ML Summer School 2025 — selected nationwide",
+      "LeetCode: 1877 rating, 650+ problems solved, top 5.44% globally"
+    ],
+    "## Contact",
+    "Email: <a href=\"mailto:anshulkr0104@gmail.com\">anshulkr0104@gmail.com</a> · <a href=\"https://github.com/wrath-02\">GitHub</a> · <a href=\"https://www.linkedin.com/in/anshulkr0104/\">LinkedIn</a>"
+  ]
+}

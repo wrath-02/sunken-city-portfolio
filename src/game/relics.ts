@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { underwaterMaterial } from './kit'
-import { EDGE, floorAt } from './layout'
+import { CARGO, LAST_WHALE, WHALE } from './outer'
+import { EDGE, HEAD, floorAt } from './layout'
 import { sink, type Part } from './real'
 import { Thicket } from './reef'
 import { aged } from './surface'
@@ -85,8 +86,25 @@ export async function relics(get: Get, env: THREE.Texture, lite: boolean, solids
 /** What died just short of the last notice: a right whale, 60 metres of it. */
 export async function carcass(get: Get, env: THREE.Texture, solids: Solid[]) {
   const [bones] = await get('bones'), L = 52, x = 8, z = EDGE - 160, y = floorAt(x, z)
-  const mesh = carved(bones, pose([x, y + L * 0.075, z], 0.2, L, 0.03, -0.2), 'stone', env, '#fff0cf', true, 1.7)
+  const all = new THREE.Group(), put = (p: Part, m: THREE.Matrix4, kind: 'stone' | 'metal', tint: string, bright = 1) => void all.add(carved(p, m, kind, env, tint, true, bright))
+  put(bones, pose([x, y + L * 0.075, z], 0.2, L, 0.03, -0.2), 'stone', '#fff0cf', 1.7)
   // skull and chest are solid; the way past is on the left
   solids.push({ x: x + 3.4, z: z + 17, hx: 5, hz: 7, top: y + 9 }, { x: x + 0.6, z: z + 2, hx: 3.4, hz: 7, top: y + 9 })
-  return mesh
+  // two more, a long way out
+  for (const [[X, Z], ry, size] of [[WHALE, 1.1, 66], [LAST_WHALE, -0.7, 58]] as const) {
+    const f = floorAt(X, Z)
+    put(bones, pose([X, f + size * 0.075, Z], ry, size, 0.02, 0.16), 'stone', '#f2ead2', 1.6)
+    solids.push({ x: X, z: Z, hx: 5, hz: 5, top: f + 10 })
+  }
+  // the head at the end of the road, looking back down it
+  const [[head], cannon, barrel, crate, jar] = await Promise.all(['colossus', 'cannon', 'barrel', 'crate', 'amphora'].map(get))
+  put(head, pose([HEAD[0], floorAt(HEAD[0], HEAD[2]) + 7.6, HEAD[2]], 0.12, 27, -0.2, 0.17), 'stone', '#cfd0c4')
+  // what a ship threw overboard to stay afloat
+  const [X, Z] = CARGO
+  const drop = (list: Part[], tint: string, where: number[][]) => { for (const [dx, dz, up, ry, s, rx, rz] of where) for (const p of list) put(p, pose([X + dx, floorAt(X + dx, Z + dz) + up, Z + dz], ry, s, rx, rz), 'stone', tint) }
+  drop(cannon, '#a9a294', [[-3, 2, -0.2, 0.5, 5, 0.1, 0.1], [4, -5, -0.3, 2.4, 5, -0.1, -0.35], [9, 5, -0.2, -0.8, 5, 0, 1.2]])
+  drop(crate, '#b9ad98', [[0, -3, -0.2, 0.7, 3.6, 0.08, 0.14], [3, 1, -0.2, -0.5, 3.4, -0.1, 0.05], [-7, -4, -0.4, 1.9, 3.6, 0.2, -0.25]])
+  drop(barrel, '#b9ad98', [[-6, 4, 0.7, 0.4, 2.2, 1.5, 0], [6, 1, -0.2, 1, 2.2, 0.1, 0.1], [1, 6, 0.7, 2.2, 2.2, 1.5, 0]])
+  drop(jar, '#c9b8a4', [[-2, -7, 0.5, 0.4, 2.4, 1.4, 0.1], [-4, -6, -0.3, 1.1, 2.2, 0.2, 0.1], [7, -3, 0.5, 2.8, 2.4, 1.5, 0.1], [-9, 1, -0.3, 0, 2.6, 0.12, -0.2]])
+  return all
 }
