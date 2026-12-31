@@ -6,12 +6,13 @@
     "duration": "Jul 2025 — Present",
     "location": "New Delhi, India",
     "responsibilities": [
-      "Built an i18n system across poker apps + game engine for 200,000+ users in 10+ languages",
-      "Architected 25+ responsive screen flows across 3 production React Native apps (iOS & Android), cutting UI bugs 30%",
-      "Shipped 10+ full-stack features end-to-end — UI to REST API — with real-time game state at sub-200ms latency",
-      "Built a desktop game-testing automation framework + CI pipelines (Selenium, PyAutoGUI, Gemini API), halving manual QA"
+      "Shipped 10+ features across web and mobile: subscriptions, rewards, transaction history and live leaderboards",
+      "Worked on moving web and mobile integrations from legacy PHP APIs to Node.js REST APIs, removing about 9,500 lines of unused code",
+      "Built 25+ responsive screens across 3 production React Native apps, cutting UI bug reports by 30% and cross-platform inconsistencies by 50%",
+      "Localized the apps into 14+ languages through a shared TypeScript package",
+      "Built automated testing with bots that play concurrent sessions (Flask, FastAPI, Express, Selenium, PyAutoGUI and a vision-based LLM), halving manual QA"
     ],
-    "tech": ["React Native", "Node.js", "TypeScript", "MongoDB", "Python"]
+    "tech": ["React Native", "Node.js", "TypeScript", "Python", "Flask", "FastAPI", "MongoDB"]
   },
   {
     "id": "exp-sail",

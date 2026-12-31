@@ -87,7 +87,7 @@
     "I'm Anshul Kumar, a Software Development Engineer (SDE) who works across the whole stack — React and React Native on the front, Node.js, Flask, REST APIs and databases on the back, with strong CS fundamentals (DSA, machine learning). This site is a sunken city in 3D that you explore by submarine; enable JavaScript to dive in, or open the <a href=\"/anshul-kumar-resume.pdf\">résumé (PDF)</a>.",
     "## Experience",
     [
-      "<strong>Software Development Engineer — Baazi Games</strong> (Jul 2025 – Present): built an i18n system for 200,000+ users across 10+ languages, architected 25+ React Native screen flows across 3 production apps, shipped full-stack features end-to-end, and built a game-testing automation framework + CI pipelines.",
+      "<strong>Software Development Engineer — Baazi Games</strong> (Jul 2025 – Present): shipped 10+ features across web and mobile, built 25+ responsive screens across 3 production React Native apps, localized them into 14+ languages, worked on moving integrations from PHP to Node.js REST APIs, and built automated testing that halved manual QA.",
       "<strong>Development Intern — Steel Authority of India (SAIL)</strong> (May–Jun 2025): built a full-stack bill-processing web app with authentication and Tesseract-OCR data extraction at 85% accuracy."
     ],
     "## Skills",
@@ -109,7 +109,8 @@
     [
       "B.Tech, Computer Science &amp; Engineering — G.L Bajaj ITM, Greater Noida (2022–2026)",
       "Amazon ML Summer School 2025 — selected nationwide",
-      "LeetCode: 1877 rating, 650+ problems solved, top 5.44% globally"
+      "LeetCode: 1877 rating, 650+ problems solved, top 5.44% globally",
+      "Codeforces: Pupil, 1213 rating"
     ],
     "## Contact",
     "Email: <a href=\"mailto:anshulkr0104@gmail.com\">anshulkr0104@gmail.com</a> · <a href=\"https://github.com/wrath-02\">GitHub</a> · <a href=\"https://www.linkedin.com/in/anshulkr0104/\">LinkedIn</a>"
