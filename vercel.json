@@ -2,6 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "anshulnexus.vercel.app" }],
+      "destination": "https://anshulkumar.me/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "anshulnexus.vercel.app" }],
       "destination": "https://anshulkumar.me/:path*",

@@ -770,8 +770,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     // the picture stretches as she comes
     cam.fov = (portrait() ? 68 : 54) - (calm ? 0 : 14 * pin) + (st.fate === 'taken' && !calm && !fromAbove() ? 20 * smoothstep(strike, SNAP, CUT) : 0)
     // keep the subject clear of the open panel
-    const panel = st.open !== null
-    shiftX = lerp(shiftX, panel && !portrait() && W > 700 ? Math.min(250, W * 0.2) : 0, k)
+    const panel = st.open !== null || (phone && st.logbook)
+    shiftX = lerp(shiftX, panel && !portrait() && W > (phone ? 560 : 700) ? Math.min(250, W * 0.2) : 0, k)
     shiftY = lerp(shiftY, panel && portrait() ? H * 0.27 : 0, k)
     cam.setViewOffset(W, H, shiftX, shiftY, W, H)
   }
