@@ -11,6 +11,6 @@ const Recruiter = lazy(() => import('./recruiter/Recruiter'))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Suspense fallback={null}>{isResume ? <Recruiter /> : <App />}</Suspense>
+    <Suspense fallback={isResume ? null : <div className="shallows" />}>{isResume ? <Recruiter /> : <App />}</Suspense>
   </StrictMode>,
 )

@@ -273,6 +273,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   let park: { pos: THREE.Vector3; heading: number } | null = null
   let glare = 1, scanT = 0, shiftX = 0, shiftY = 0, fright = 0
   const camPos = new THREE.Vector3(-1.2, 3.2, 34.5), look = new THREE.Vector3(-1.6, 8.9, 0)
+  if (innerWidth < innerHeight) { camPos.set(0, 4, 43); look.set(0.4, -1.5, 0) }
   const keys: Record<string, boolean> = {}
   const seen = new Set<ZoneId>()
   /** zones already introduced */
@@ -734,7 +735,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
       // right behind the sub: she comes straight at you, over its shoulder
       P.set(pos.x + 0.4, pos.y + 2.2, pos.z + (portrait() ? 13.5 : 11.5))
       T.set(pos.x, pos.y + 2.6, pos.z - 24)
-    } else if (st.phase !== 'play') { if (portrait()) { P.set(0, 4, 43); T.set(0.4, 4.6, 0) } else { P.set(-1.2, 3.2, 34.5); T.set(-1.6, 8.9, 0) } }
+    } else if (st.phase !== 'play') { if (portrait()) { P.set(0, 4, 43); T.set(0.4, -1.5, 0) } else { P.set(-1.2, 3.2, 34.5); T.set(-1.6, 8.9, 0) } }
     else if (focus && focus.kind !== 'secret') {
       N.set(Math.sin(focus.face), 0.1, Math.cos(focus.face))
       T.set(...focus.at)
@@ -991,6 +992,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     }
     beaten = now
     if (half && now - last < tick * 1.5) return
+    // nobody sees the city yet: leave the graphics card to the loading, and to the loader's video
+    if (!game().live) return
     const raw = now - last, dt = Math.min(0.05, raw / 1000)
     last = now
     uTime.value += dt
@@ -1147,7 +1150,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
 
   const engine: Engine = {
     start() {
-      game().set({ phase: 'play' })
+      game().set({ phase: 'play', live: true })
       since = uTime.value
       seen.add('hero')
       if (!told.has('hero')) { told.add('hero'); say(zoneLine('hero')) }
