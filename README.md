@@ -31,7 +31,7 @@ Scan everything in the logbook and something comes up beside the shipwreck.
 
 <img src="docs/screenshots/phone.jpg" width="240" alt="The game on a phone, with a thumb stick and up and down buttons">
 
-In a hurry? `/recruiter` is a plain, printable résumé page that never loads the 3D code.
+In a hurry? `/resume` is a plain, printable résumé page that never loads the 3D code.
 
 ## Run it
 

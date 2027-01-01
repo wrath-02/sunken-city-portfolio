@@ -13,10 +13,10 @@
     "@graph": [
       {
         "@type": "Person",
-        "@id": "https://anshulnexus.vercel.app/#person",
+        "@id": "https://anshulkumar.me/#person",
         "name": "Anshul Kumar",
-        "url": "https://anshulnexus.vercel.app/",
-        "image": "https://anshulnexus.vercel.app/anshul-kumar.jpg",
+        "url": "https://anshulkumar.me/",
+        "image": "https://anshulkumar.me/anshul-kumar.jpg",
         "jobTitle": "Software Development Engineer",
         "email": "mailto:anshulkr0104@gmail.com",
         "description": "Software Development Engineer working across React, React Native, Node.js, Python, Java, and the cloud — from web and mobile interfaces to the services behind them.",
@@ -55,28 +55,28 @@
       },
       {
         "@type": "WebSite",
-        "@id": "https://anshulnexus.vercel.app/#website",
-        "url": "https://anshulnexus.vercel.app/",
+        "@id": "https://anshulkumar.me/#website",
+        "url": "https://anshulkumar.me/",
         "name": "Sunken City — Anshul Kumar",
         "description": "An interactive 3D portfolio for Software Development Engineer Anshul Kumar, explored by submarine.",
         "inLanguage": "en",
         "publisher": {
-          "@id": "https://anshulnexus.vercel.app/#person"
+          "@id": "https://anshulkumar.me/#person"
         }
       },
       {
         "@type": "ProfilePage",
-        "@id": "https://anshulnexus.vercel.app/#profilepage",
-        "url": "https://anshulnexus.vercel.app/",
+        "@id": "https://anshulkumar.me/#profilepage",
+        "url": "https://anshulkumar.me/",
         "name": "Anshul Kumar — Software Development Engineer",
         "isPartOf": {
-          "@id": "https://anshulnexus.vercel.app/#website"
+          "@id": "https://anshulkumar.me/#website"
         },
         "mainEntity": {
-          "@id": "https://anshulnexus.vercel.app/#person"
+          "@id": "https://anshulkumar.me/#person"
         },
         "about": {
-          "@id": "https://anshulnexus.vercel.app/#person"
+          "@id": "https://anshulkumar.me/#person"
         },
         "inLanguage": "en"
       }

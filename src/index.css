@@ -1,4 +1,4 @@
-/* Reset shared by the game and the /recruiter page. The game's own look is in hud/hud.css. */
+/* Reset shared by the game and the /resume page. The game's own look is in hud/hud.css. */
 *, ::before, ::after { box-sizing: border-box; border: 0 solid; }
 html { line-height: 1.5; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; margin: 0; padding: 0; }

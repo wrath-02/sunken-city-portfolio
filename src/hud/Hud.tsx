@@ -66,7 +66,7 @@ function Header({ engine }: { engine: Engine | null }) {
         <button className="key" aria-pressed={sound} onClick={() => setSound(!sound)}>
           {sound ? ui.header.soundOn : ui.header.soundOff}
         </button>
-        <a className="key yellow" href="/recruiter">
+        <a className="key yellow" href="/resume">
           <span className="wide">{ui.header.hurry} </span>{ui.header.resume}
         </a>
       </div>
@@ -86,7 +86,7 @@ function Title({ engine }: { engine: Engine | null }) {
       <section className="title">
         <h1>{profile.name}</h1>
         <p>{engine ? ui.title.stopped : ui.title.unsupported} {ui.title.plainPage}</p>
-        <div className="row"><a className="key yellow big" href="/recruiter">{ui.header.resume}</a></div>
+        <div className="row"><a className="key yellow big" href="/resume">{ui.header.resume}</a></div>
       </section>
     )
   return (
