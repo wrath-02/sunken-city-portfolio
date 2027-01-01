@@ -14,30 +14,6 @@ import { projects } from '../data/projects'
 
 const { experience, skills, education, achievements, headings: H } = text
 
-// schema.org Person / structured data — makes the shared link parse cleanly
-// in search results and lets tools pull a structured profile out of the page.
-function structuredData() {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'Person',
-    name: profile.name,
-    jobTitle: profile.role,
-    description: profile.tagline,
-    email: `mailto:${profile.socials.email}`,
-    url: 'https://anshulkumar.me/resume',
-    sameAs: [profile.socials.github, profile.socials.linkedin],
-    knowsAbout: skills.flatMap((s) => s.list),
-    alumniOf: {
-      '@type': 'CollegeOrUniversity',
-      name: education.school,
-    },
-    worksFor: {
-      '@type': 'Organization',
-      name: experience[0]?.company,
-    },
-  }
-}
-
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="resume-section">
@@ -65,7 +41,6 @@ export default function Recruiter() {
   return (
     <div className="resume-root">
       <style>{RESUME_CSS}</style>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData()) }} />
 
       <main className="resume-page">
         {/* ---- Header ---- */}
