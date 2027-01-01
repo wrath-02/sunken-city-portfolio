@@ -204,9 +204,10 @@
 
   .stick { left: calc(var(--l) + 4px); bottom: calc(var(--b) + 2px); width: 108px; height: 108px; background: #0b2f3680; border-width: 2px; } .stick i { inset: 30px; }
   .lift { right: var(--r); bottom: calc(var(--b) + 2px); gap: 8px; } .lift .key { min-width: 66px; font-size: 15px; padding-block: 16px; background: #0b2f36c7; box-shadow: none; }
-  .vex { left: calc(var(--l) + 124px); right: calc(var(--r) + 78px); top: auto; bottom: var(--b); width: auto; text-align: center; }
-  .vex p { display: inline-block; font-size: 15px; line-height: 1.3; padding: 6px 12px 7px; background: #0b2f36d9; text-align: left; } .vex b { display: inline; margin-right: 6px; }
-  .prompt { left: 50%; bottom: var(--b); transform: translateX(-50%); max-width: calc(100vw - 290px); font-size: 16px; padding: 11px 16px 12px; text-align: center; } .hud:has(.vex p) .prompt { bottom: calc(var(--b) + 58px); }
+  /* both in the top right corner, the button first: the bottom belongs to the submarine and the thumbs */
+  .prompt { left: auto; right: var(--r); top: 54px; bottom: auto; transform: none; max-width: min(270px, 38vw); font-size: 15px; padding: 11px 14px 12px; }
+  .vex { left: auto; right: var(--r); top: 54px; bottom: auto; width: min(260px, 36vw); } .hud:has(.prompt) .vex { top: 102px; }
+  .vex p { font-size: 14px; line-height: 1.28; padding: 7px 11px 8px; background: #0b2f36c7; } .vex b { display: inline; font-size: 14px; margin-right: 5px; }
   .ping b { font-size: 17px; } .ping span { font-size: 14px; }
   .nosignal { top: 56px; left: var(--l); transform: none; font-size: 22px; }
 }
