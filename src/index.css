@@ -3,6 +3,8 @@
 html { line-height: 1.5; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; margin: 0; padding: 0; }
 body { background: #0b2a30; color: #e3f1ea; font-family: 'Alegreya Sans', sans-serif; overflow-x: hidden; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+/* the first thing painted on the home page: the water of the loader (hud/hud.css) */
+.shallows { position: fixed; inset: 0; background: linear-gradient(#2f95c4, #0a74a8 45%, #045a90); }
 h1, h2, h3, p, ul { margin: 0; }
 h1, h2, h3 { font-size: inherit; font-weight: inherit; }
 ul { list-style: none; padding: 0; }

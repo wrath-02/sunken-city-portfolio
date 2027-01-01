@@ -45,8 +45,7 @@ function Header({ engine }: { engine: Engine | null }) {
   return (
     <header>
       <div className="plate">
-        <b>{profile.name}</b>
-        <span>{profile.role}</span>
+        <h1><b>{profile.name}</b> <span>{profile.role}</span></h1>
       </div>
       {phase === 'play' && engine && (
         <nav className="zones" aria-label={ui.header.zones}>
@@ -84,18 +83,19 @@ function Title({ engine }: { engine: Engine | null }) {
   if (phase === 'failed')
     return (
       <section className="title">
-        <h1>{profile.name}</h1>
+        <h2>{profile.name}</h2>
         <p>{engine ? ui.title.stopped : ui.title.unsupported} {ui.title.plainPage}</p>
         <div className="row"><a className="key yellow big" href="/resume">{ui.header.resume}</a></div>
       </section>
     )
   return (
     <section className="title">
-      <h1>{profile.name}</h1>
+      <h2>{profile.name}</h2>
       <p>{ui.title.intro}</p>
       <div className="row">
         {!touch && <Steer />}
         <button className="key yellow big" disabled={!engine} onClick={begin}>
+          {!engine && <i className="fill" style={{ transform: `scaleX(${progress})` }} />}
           {engine ? ui.title.start : fill(ui.title.loading, { percent: Math.round(progress * 100) })}
         </button>
         {!touch && <Others />}

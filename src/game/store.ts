@@ -7,6 +7,8 @@ interface GameState {
   phase: Phase
   /** 0..1 while the world is being built */
   progress: number
+  /** the city is drawn: until then the loader's video is in front of it */
+  live: boolean
   zone: ZoneId
   /** the first stop not passed yet: where the marker points */
   aim: ZoneId | null
@@ -73,6 +75,7 @@ const savedVessel = () => {
 export const useGame = create<GameState>((set) => ({
   phase: 'loading',
   progress: 0,
+  live: false,
   zone: 'hero',
   aim: 'skills',
   near: null,

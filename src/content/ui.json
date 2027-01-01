@@ -66,6 +66,7 @@
     "intro": "I’m a software development engineer. My skills, projects and work history are lying around a lost city. Take the submarine down and find them.",
     "start": "Start the dive",
     "loading": "Filling the tanks {percent}%",
+    "depth": "{depth} m",
     "touchHelp": "Left thumb steers. Drag anywhere else to look around.",
     "stopped": "The 3D city stopped: this device’s graphics gave out. Reload the page to dive again; what you found is saved.",
     "unsupported": "This browser could not start the 3D city.",
