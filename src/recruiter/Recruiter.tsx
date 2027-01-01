@@ -5,7 +5,7 @@ import { profile } from '../data/profile'
 import { projects } from '../data/projects'
 
 /**
- * /recruiter — a deliberately plain, ATS-friendly, print-ready resume.
+ * /resume — a deliberately plain, ATS-friendly, print-ready resume.
  *
  * This is the "shared with a recruiter" view: no 3D city, no animations,
  * no heavy bundle. Its words follow the résumé PDF and live in
@@ -24,7 +24,7 @@ function structuredData() {
     jobTitle: profile.role,
     description: profile.tagline,
     email: `mailto:${profile.socials.email}`,
-    url: 'https://anshulnexus.vercel.app/recruiter',
+    url: 'https://anshulkumar.me/resume',
     sameAs: [profile.socials.github, profile.socials.linkedin],
     knowsAbout: skills.flatMap((s) => s.list),
     alumniOf: {

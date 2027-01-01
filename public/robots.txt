@@ -1,5 +1,5 @@
-# https://anshulnexus.vercel.app
+# https://anshulkumar.me
 User-agent: *
 Allow: /
 
-Sitemap: https://anshulnexus.vercel.app/sitemap.xml
+Sitemap: https://anshulkumar.me/sitemap.xml
