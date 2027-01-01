@@ -48,9 +48,15 @@
           "Data Structures and Algorithms",
           "Machine Learning"
         ],
+        "worksFor": {
+          "@type": "Organization",
+          "name": "Baazi Games"
+        },
         "sameAs": [
           "https://github.com/wrath-02",
-          "https://www.linkedin.com/in/anshulkr0104/"
+          "https://www.linkedin.com/in/anshulkr0104/",
+          "https://leetcode.com/u/wrath_02/",
+          "https://codeforces.com/profile/wrath_02"
         ]
       },
       {
