@@ -2,7 +2,7 @@
 // The last frames are the title screen, so the live city can take over without a jump.
 //   npx vite --port 5199        (the dev server must be running; PORT=... if it is on another port)
 //   npm i --no-save puppeteer-core ffmpeg-static
-//   node art/loader/film.cjs wide      node art/loader/film.cjs tall        -> public/loader-*.mp4 and .jpg
+//   node art/loader/film.cjs wide      node art/loader/film.cjs tall        -> src/assets/loader-*.mp4 and .jpg
 //   TEST=1 ... only saves a few stills to look at;  FRAMES=dir ... keeps the frames there;  ENCODE=1 FRAMES=dir ... only encodes those again
 const puppeteer = require('puppeteer-core'), ffmpeg = require('ffmpeg-static')
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http')
@@ -13,7 +13,7 @@ const [W, H] = kind === 'tall' ? [864, 1440] : [2048, 960]
 const DIVE = 14, HOLD = 12, BLEND = 1, FPS = test ? 5 : 60
 const mac = process.platform === 'darwin', port = process.env.PORT || 5199
 const chrome = process.env.CHROME || (mac ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'C:/Program Files/Google/Chrome/Application/chrome.exe')
-const dir = process.env.FRAMES || fs.mkdtempSync(path.join(os.tmpdir(), 'dive-')), out = path.join(__dirname, '../../public/loader-' + kind)
+const dir = process.env.FRAMES || fs.mkdtempSync(path.join(os.tmpdir(), 'dive-')), out = path.join(__dirname, '../../src/assets/loader-' + kind)
 const run = (...args) => new Promise((ok, no) => spawn(ffmpeg, ['-y', '-loglevel', 'error', ...args], { stdio: 'inherit' }).on('exit', (c) => (c ? no(Error('ffmpeg ' + c)) : ok())))
 
 /** small changes to the game on its way to this browser: the camera and the submarine of the title screen hang on window.__dive */
