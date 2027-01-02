@@ -502,7 +502,7 @@ export async function buildWorld(onProgress: (p: number) => void, alive: () => b
   LAMPS.push(wreckLamp)
   const steps: (() => void | Work)[] = [
     () => void group.add(sand(lite)),
-    zone((k) => gate(k, solids)),
+    zone((k) => gate(k, solids, lite)),
     zone((k) => avenue(k, solids)),
     zone((k) => wild(k, 24, -30, 0)),
     zone((k) => wild(k, -30, -88, 0)),

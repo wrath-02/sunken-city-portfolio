@@ -37,7 +37,7 @@ function carved(p: Part, m: THREE.Matrix4, kind: 'stone' | 'metal', env: THREE.T
 /** over the arch of the city gate */
 export async function gatekeeper(get: Get, env: THREE.Texture) {
   const [face] = await get('poseidon')
-  return carved(face, pose([0, 15.35, 0.95], 0, 4.5, 0.12), 'metal', env, '#d2a050', false)
+  return carved(face, pose([0, 28.2, 1.1], 0, 6, 0.12), 'metal', env, '#d2a050', false)
 }
 
 export async function relics(get: Get, env: THREE.Texture, lite: boolean, solids: Solid[]) {

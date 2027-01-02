@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { N8AOPass } from 'n8ao'
 import type { ZoneId } from './layout'
 import { OLD, reflect, ripples, DISPLAY, STENCIL, TEXT, uTime } from './kit'
-import { BEACON, COUNTED, DISCOVERIES, EDGE, FAR_END, MARKS, PLAIN, ROUTE, TREASURE, WRECK, ZONES, baseFloor, byId, ceilingAt, depthOf, floorAt, roam, type Discovery, type Vec3 } from './layout'
+import { BEACON, DISCOVERIES, EDGE, FAR_END, MARKS, PLAIN, ROUTE, TREASURE, WRECK, ZONES, baseFloor, byId, ceilingAt, depthOf, floorAt, logLines, logged, roam, type Discovery, type Vec3 } from './layout'
 import { touchInput } from './input'
 import { buildAliens } from './aliens'
 import { buildLife } from './life'
@@ -272,8 +272,8 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
   let trip: { curve: THREE.CatmullRomCurve3; length: number; at: number; speed: number; heading: number; then?: () => void } | null = null
   let park: { pos: THREE.Vector3; heading: number } | null = null
   let glare = 1, scanT = 0, shiftX = 0, shiftY = 0, fright = 0
-  const camPos = new THREE.Vector3(-1.2, 3.2, 34.5), look = new THREE.Vector3(-1.6, 8.9, 0)
-  if (innerWidth < innerHeight) { camPos.set(0, 4, 43); look.set(0.4, -1.5, 0) }
+  const camPos = new THREE.Vector3(-1.2, 3, 37.5), look = new THREE.Vector3(-1.6, 11, 0)
+  if (innerWidth < innerHeight) { camPos.set(0, 4, 56); look.set(0.4, 0, 0) }
   const keys: Record<string, boolean> = {}
   const seen = new Set<ZoneId>()
   /** zones already introduced */
@@ -735,7 +735,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
       // right behind the sub: she comes straight at you, over its shoulder
       P.set(pos.x + 0.4, pos.y + 2.2, pos.z + (portrait() ? 13.5 : 11.5))
       T.set(pos.x, pos.y + 2.6, pos.z - 24)
-    } else if (st.phase !== 'play') { if (portrait()) { P.set(0, 4, 43); T.set(0.4, -1.5, 0) } else { P.set(-1.2, 3.2, 34.5); T.set(-1.6, 8.9, 0) } }
+    } else if (st.phase !== 'play') { if (portrait()) { P.set(0, 4, 56); T.set(0.4, 0, 0) } else { P.set(-1.2, 3, 37.5); T.set(-1.6, 11, 0) } }
     else if (focus && focus.kind !== 'secret') {
       N.set(Math.sin(focus.face), 0.1, Math.cos(focus.face))
       T.set(...focus.at)
@@ -855,7 +855,7 @@ export async function createEngine(canvas: HTMLCanvasElement, hud: { ping: () =>
     if (st.invite && left && pos.distanceTo(left) > 14 && !trip) st.set({ invite: false })
     // everything found: once nobody is reading or on the way somewhere, the last chest comes up.
     // Not to someone out past the beacon, who has other things to worry about: it waits for them to come back
-    const ready = treasure && !st.revealed && !trip && !st.open && !st.scanning && !st.logbook && hunt < 0 && chase < 0 && pos.z > BEACON[2] && COUNTED.every((d) => st.found.includes(d.id))
+    const ready = treasure && !st.revealed && !trip && !st.open && !st.scanning && !st.logbook && hunt < 0 && chase < 0 && pos.z > BEACON[2] && logLines(false).every((l) => logged(l, st.found))
     calmFor = ready ? calmFor + Math.min(0.5, uTime.value - sensed) : 0
     sensed = uTime.value
     if (calmFor > (uTime.value - since < 14 ? 5 : 0.9)) roll()

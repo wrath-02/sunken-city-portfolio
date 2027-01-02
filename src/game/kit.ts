@@ -235,6 +235,15 @@ export class Kit {
     ;(this.parts[mat] ??= []).push(q)
     return this
   }
+  /** a copy of another kit's parts at the current spot, scaled and the other way round */
+  twin(other: Kit, s = 1) {
+    const m = this.m.clone().scale(new THREE.Vector3(-s, s, s))
+    for (const [name, list] of Object.entries(other.parts) as [Mat, THREE.BufferGeometry[]][]) for (const g of list) {
+      const t = g.clone().applyMatrix4(m), q = t.index!
+      for (let i = 0; i < q.count; i += 3) { const a = q.getX(i); q.setX(i, q.getX(i + 1)); q.setX(i + 1, a) } // mirrored faces are inside out
+      ;(this.parts[name] ??= []).push(t)
+    }
+  }
   /** fold another kit's parts into this one, scaled, at the current spot */
   take(other: Kit, s = 1) {
     const m = this.m.clone().scale(new THREE.Vector3(s, s, s))

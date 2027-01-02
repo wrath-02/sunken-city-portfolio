@@ -2,7 +2,7 @@ import type { RefObject } from 'react'
 import { fill, ui, vesselName, vex } from '../content'
 import { profile } from '../data/profile'
 import type { Engine } from '../game/engine'
-import { COUNTED, TREASURE, ZONES, byId } from '../game/layout'
+import { TREASURE, ZONES, byId, logLines, logged } from '../game/layout'
 import { setSound, startSound } from '../game/sound'
 import { useGame } from '../game/store'
 import { breakUp } from '../game/radio'
@@ -40,8 +40,8 @@ export default function Hud({ engine, ping, gauge }: Props) {
 }
 
 function Header({ engine }: { engine: Engine | null }) {
-  const { phase, sound, zone, found, logbook, set } = useGame()
-  const count = COUNTED.filter((d) => found.includes(d.id)).length
+  const { phase, sound, zone, found, revealed, logbook, set } = useGame()
+  const lines = logLines(revealed), count = lines.filter((l) => logged(l, found)).length
   return (
     <header>
       <div className="plate">
@@ -59,7 +59,7 @@ function Header({ engine }: { engine: Engine | null }) {
       <div className="tools">
         {phase === 'play' && (
           <button className="key" aria-expanded={logbook} onClick={() => { engine?.close(); set({ logbook: !logbook }) }}>
-            {ui.header.logbook} <em>{count}/{COUNTED.length}</em>
+            {ui.header.logbook} <em>{count}/{lines.length}</em>
           </button>
         )}
         <button className="key" aria-pressed={sound} onClick={() => setSound(!sound)}>
