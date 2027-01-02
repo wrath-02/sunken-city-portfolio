@@ -1,12 +1,17 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { fill, ui } from '../content'
 import { useGame } from '../game/store'
+// imported, not in public/: the build puts a hash in their names, so a browser never shows an old film from its cache
+import tallFilm from '../assets/loader-tall.mp4'
+import tallStill from '../assets/loader-tall.jpg'
+import wideFilm from '../assets/loader-wide.mp4'
+import wideStill from '../assets/loader-wide.jpg'
 
 /** seconds: when the submarine has arrived, and how long the end of the film takes to melt into what follows. Set in art/loader/film.cjs */
 const DIVE = 14, BLEND = 1
 /** metres on the gauge down there */
 const BOTTOM = 136
-const kind = innerWidth < innerHeight ? 'tall' : 'wide'
+const [src, poster] = innerWidth < innerHeight ? [tallFilm, tallStill] : [wideFilm, wideStill]
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const smooth = (t: number) => { const u = Math.max(0, Math.min(1, (t + 1.5) / (DIVE + 1.5))); return u * u * (3 - 2 * u) }
 
@@ -33,7 +38,7 @@ export default function Loader({ film }: { film: RefObject<HTMLVideoElement> }) 
   const wait = () => { const v = film.current!; v.currentTime = DIVE + BLEND; v.play().catch(() => {}) }
   return (
     <div className="loader" aria-hidden>
-      <video ref={film} src={`/loader-${kind}.mp4`} poster={`/loader-${kind}.jpg`} onEnded={wait} muted playsInline preload="auto" tabIndex={-1} disablePictureInPicture />
+      <video ref={film} src={src} poster={poster} onEnded={wait} muted playsInline preload="auto" tabIndex={-1} disablePictureInPicture />
       {!live && phase !== 'failed' && !calm && <div className="sounding">{fill(ui.title.depth, { depth })}</div>}
     </div>
   )
