@@ -3,15 +3,17 @@ import { MARBLE, VERDIGRIS, coral, rock, shaft, weed } from './parts'
 import { Kit, pick, reseed, rnd } from './kit'
 import { floorAt } from './layout'
 import { scroll, type Work } from './sculpt'
-import { oracle, warden } from './statues'
+import { guardian } from './statues'
 import type { Solid } from './world'
 
-/* The way into the city: a palace gate under gilded domes, at the head of a
- * broad stair, with two bronze giants standing over everyone who comes in. */
+/* The way into the city: a palace gate under gilded domes, at the head of a broad stair. Its two
+ * carved doors are as tall as a house and stand half open, with a bronze giant on guard at each side. */
 
 const GOLD = '#d09a48', STONE = ['#c9c8ba', '#b9bcae', '#aeb5a6']
-const HALF = 4.6, SPRING = 5.4, C = 2.3 // the pointed arch: half width, where it starts to curve, how pointed
-const FLOOR = 1.1, BACK = -8.6
+const HALF = 6.6, SPRING = 14, C = 3 // the pointed arch: half width, where it starts to curve, how pointed
+const FLOOR = 1.1, BACK = -9.2
+/** the gatehouse: half width, where the gable starts, where it ends */
+const W = 13.2, EAVES = 22.6, TOP = 33
 
 /** the line of the arch, `off` outside the opening */
 function arch(off: number, n = 14) {
@@ -24,7 +26,7 @@ function pierced(outline: number[][], depth: number) {
   outline.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)))
   for (const [x, y] of arch(0, 22)) s.lineTo(x, y)
   const g = new THREE.ExtrudeGeometry(s, { depth, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 1 }), uv = g.attributes.uv
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 21 + 0.5, uv.getY(i) / 21)
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 21 + 0.5, uv.getY(i) / 21) // the stone keeps its grain
   return g
 }
 
@@ -78,61 +80,109 @@ function front(k: Kit, z: number, face: 1 | -1) {
   const at = z + face * 0.08
   // mouldings that follow the arch
   for (const [off, r, c, m] of [[0.12, 0.13, GOLD, 'metal'], [0.42, 0.2, STONE[0], 'stone'], [0.74, 0.08, GOLD, 'metal'], [1.05, 0.24, STONE[0], 'stone'], [1.38, 0.1, GOLD, 'metal']] as const) k.tube(arch(off).map(([x, y]) => [x, y, at + face * r * 0.5]), r, c, m, 90)
-  for (const [x, y] of new THREE.CatmullRomCurve3(arch(0.9, 14).map(([x, y]) => new THREE.Vector3(x, y, 0))).getSpacedPoints(46).map((p) => [p.x, p.y])) k.ball(0.085, GOLD, x, y, at + face * 0.2, 'metal')
+  for (const [x, y] of new THREE.CatmullRomCurve3(arch(0.9, 14).map(([x, y]) => new THREE.Vector3(x, y, 0))).getSpacedPoints(70).map((p) => [p.x, p.y])) k.ball(0.1, GOLD, x, y, at + face * 0.2, 'metal')
   // raking cornice, with leaves climbing it
-  const L = Math.hypot(9.6, 7.6), a = Math.atan2(7.6, 9.6)
+  const rise = TOP - EAVES, L = Math.hypot(W, rise), a = Math.atan2(rise, W)
   for (const q of [-1, 1]) {
-    const cx = q * 4.8, cy = 15.5
-    k.box(L + 0.5, 0.55, 1.1, STONE[0], cx, cy + 0.1, z, 'stone', 0.08, 0, 0, -q * a)
-    k.box(L + 0.2, 0.3, 0.8, STONE[1], cx - q * 0.28, cy - 0.32, z + face * 0.1, 'stone', 0.05, 0, 0, -q * a)
-    for (const o of [0.42, -0.62]) k.tube([[q * 9.7, 11.7 + o, z + face * 0.52], [0, 19.35 + o, z + face * 0.52]], 0.075, GOLD, 'metal', 2)
-    for (let i = 1; i < 9; i++) {
-      const t = i / 9, x = q * 9.6 * (1 - t), y = 12.1 + 7.6 * t
-      k.tube([[x, y, z], [x + q * 0.1, y + 0.55, z], [x + q * 0.42, y + 0.75, z], [x + q * 0.55, y + 0.5, z]], 0.09, GOLD, 'metal', 10)
+    const cx = (q * W) / 2, cy = (TOP + EAVES) / 2
+    k.box(L + 0.6, 0.75, 1.4, STONE[0], cx, cy + 0.1, z, 'stone', 0.08, 0, 0, -q * a)
+    k.box(L + 0.2, 0.4, 1, STONE[1], cx - q * 0.3, cy - 0.45, z + face * 0.1, 'stone', 0.05, 0, 0, -q * a)
+    for (const o of [0.55, -0.85]) k.tube([[q * (W + 0.1), EAVES - 0.1 + o, z + face * 0.66], [0, TOP + 0.05 + o, z + face * 0.66]], 0.1, GOLD, 'metal', 2)
+    for (let i = 1; i < 11; i++) {
+      const t = i / 11, x = q * W * (1 - t), y = EAVES + 0.45 + rise * t
+      k.tube([[x, y, z], [x + q * 0.12, y + 0.7, z], [x + q * 0.52, y + 0.95, z], [x + q * 0.7, y + 0.62, z]], 0.11, GOLD, 'metal', 10)
     }
-    // slim shafts either side of the opening
-    for (const dx of [6.55, 8.5]) {
-      k.box(1.25, 0.7, 1.3, STONE[0], q * dx, FLOOR + 0.35, z + face * 0.6, 'stone', 0.06)
-      k.geo(shaft(0.42, 9.2, false), STONE[1], 'stone', q * dx, FLOOR + 5.3, z + face * 0.6)
-      for (const y of [FLOOR + 0.85, 5, 8.2, FLOOR + 9.7]) k.torus(0.46, 0.09, GOLD, q * dx, y, z + face * 0.6, 'metal', Math.PI / 2, 0, 0, 24)
-      k.cyl(0.8, 0.42, 0.7, STONE[0], q * dx, 11.1, z + face * 0.6, 'stone', 0, 0, 0, 24)
-      k.box(1.55, 0.3, 1.5, STONE[0], q * dx, 11.6, z + face * 0.55, 'stone', 0.05)
+    // tall shafts either side of the opening
+    for (const dx of [9.1, 11.9]) {
+      k.box(1.8, 1, 1.7, STONE[0], q * dx, FLOOR + 0.5, z + face * 0.7, 'stone', 0.06)
+      k.geo(shaft(0.6, 18.4, false), STONE[1], 'stone', q * dx, FLOOR + 10.2, z + face * 0.7)
+      for (const y of [FLOOR + 1.2, 7.4, 13.8, FLOOR + 19.2]) k.torus(0.65, 0.12, GOLD, q * dx, y, z + face * 0.7, 'metal', Math.PI / 2, 0, 0, 28)
+      k.cyl(1.12, 0.6, 1, STONE[0], q * dx, 21, z + face * 0.7, 'stone', 0, 0, 0, 28)
+      k.box(2.2, 0.42, 2, STONE[0], q * dx, 21.7, z + face * 0.65, 'stone', 0.05)
     }
-    for (let i = 0; i < 3; i++) k.tube(scroll(q * 7.52, 9.6 - i * 2.1, 0.66, 2.1, i % 2 ? q as 1 | -1 : (-q) as 1 | -1, 1.57, (u, v) => [u, v, at + face * 0.05]), 0.055, GOLD, 'metal', 60)
+    for (let i = 0; i < 5; i++) k.tube(scroll(q * 10.5, 19 - i * 3.3, 0.62, 2.1, i % 2 ? q as 1 | -1 : (-q) as 1 | -1, 1.57, (u, v) => [u, v, at + face * 0.05]), 0.065, GOLD, 'metal', 60)
   }
   // medallion in the gable: a trident inside a ring of waves
-  const y = 14.9
-  k.cyl(1.5, 1.5, 0.3, STONE[0], 0, y, at, 'stone', Math.PI / 2, 0, 0, 48)
-  k.torus(1.5, 0.12, GOLD, 0, y, at + face * 0.16, 'metal', 0, 0, 0, 56)
-  k.torus(0.98, 0.06, GOLD, 0, y, at + face * 0.16, 'metal', 0, 0, 0, 48)
-  for (let i = 0; i < 12; i++) { const t = (i / 12) * 6.283; k.tube(scroll(Math.cos(t) * 1.23, y + Math.sin(t) * 1.23, 0.2, 1.1, 1, t, (u, v) => [u, v, at + face * 0.18]), 0.035, GOLD, 'metal', 16) }
-  k.tube([[0, y - 0.8, at + face * 0.2], [0, y + 0.8, at + face * 0.2]], 0.06, GOLD, 'metal', 2)
-  k.tube([[-0.42, y + 0.62, at + face * 0.2], [-0.4, y + 0.12, at + face * 0.2], [0, y - 0.08, at + face * 0.2], [0.4, y + 0.12, at + face * 0.2], [0.42, y + 0.62, at + face * 0.2]], 0.055, GOLD, 'metal', 20)
-  for (const q of [-1, 1]) k.tube(scroll(q * 2.6, 13.7, 0.7, 2.2, q as 1 | -1, 1.57, (u, v) => [u, v, at + face * 0.05]), 0.06, GOLD, 'metal', 60)
-  k.geo(new THREE.LatheGeometry([[0, 0], [0.5, 0.05], [0.3, 0.35], [0.42, 0.7], [0.18, 1.15], [0.05, 2.2], [0, 2.3]].map(([a, b]) => new THREE.Vector2(a, b)), 20), GOLD, 'metal', 0, 19.7, z)
+  const y = 27.9, s = 1.3
+  k.cyl(1.5 * s, 1.5 * s, 0.3, STONE[0], 0, y, at, 'stone', Math.PI / 2, 0, 0, 48)
+  k.torus(1.5 * s, 0.14, GOLD, 0, y, at + face * 0.16, 'metal', 0, 0, 0, 56)
+  k.torus(0.98 * s, 0.07, GOLD, 0, y, at + face * 0.16, 'metal', 0, 0, 0, 48)
+  for (let i = 0; i < 12; i++) { const t = (i / 12) * 6.283; k.tube(scroll(Math.cos(t) * 1.23 * s, y + Math.sin(t) * 1.23 * s, 0.25, 1.1, 1, t, (u, v) => [u, v, at + face * 0.18]), 0.04, GOLD, 'metal', 16) }
+  k.tube([[0, y - 1, at + face * 0.2], [0, y + 1, at + face * 0.2]], 0.08, GOLD, 'metal', 2)
+  k.tube([[-0.55, y + 0.8, at + face * 0.2], [-0.52, y + 0.15, at + face * 0.2], [0, y - 0.1, at + face * 0.2], [0.52, y + 0.15, at + face * 0.2], [0.55, y + 0.8, at + face * 0.2]], 0.07, GOLD, 'metal', 20)
+  for (const q of [-1, 1]) k.tube(scroll(q * 4.1, 25.9, 1, 2.2, q as 1 | -1, 1.57, (u, v) => [u, v, at + face * 0.05]), 0.08, GOLD, 'metal', 60)
+  k.geo(new THREE.LatheGeometry([[0, 0], [0.5, 0.05], [0.3, 0.35], [0.42, 0.7], [0.18, 1.15], [0.05, 2.2], [0, 2.3]].map(([a, b]) => new THREE.Vector2(a * 1.4, b * 1.4)), 20), GOLD, 'metal', 0, TOP + 0.5, z)
 }
 
-export function* gate(k: Kit, solids: Solid[]): Work {
-  // gatehouse
-  const gable = [[-9.4, FLOOR], [-9.4, 11.8], [0, 19.3], [9.4, 11.8], [9.4, FLOOR]]
+/** how wide one door is, and how far it stands open */
+const DOOR = HALF - 0.08, AJAR = 1.17
+/** The left door, hinged at x = 0 and reaching to +x, carved on the side that faces out (+z). Together the two
+ *  make one picture: a great ring of waves where they meet, and sea-grass curling up and down from it. */
+function door(k: Kit) {
+  const R = HALF + C, rim = (x: number) => SPRING - FLOOR + Math.sqrt(R * R - (HALF - x + C) ** 2), D = 0.55, F = D + 0.05
+  const edge = (off: number, n = 16) => [[off, off], [DOOR - off, off], [DOOR - off, rim(DOOR - off) - off * 1.2], ...Array.from({ length: n }, (_, i) => { const x = DOOR - off - ((DOOR - 2 * off) * (i + 1)) / n; return [x, rim(x) - off * 1.1] })]
+  const slab = (pts: number[][], d: number, col: string, z: number) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); k.geo(new THREE.ExtrudeGeometry(s, { depth: d, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 }), col, 'metal', 0, 0, z) }
+  const OLD = '#8a6c3e', DULL = '#4d7568'
+  slab(edge(0.03), D, DULL, 0)
+  const loop = (off: number, r: number, col: string, z = F) => { const e = edge(off); for (let i = 0; i < e.length; i++) k.tube([e[i], e[(i + 1) % e.length]].map(([x, y]) => [x, y, z]), r, col, 'metal', 1) }
+  for (const y of [5, 12.5]) k.box(DOOR - 0.5, 0.5, 0.16, OLD, DOOR / 2, y, -0.08, 'metal', 0.03)
+  loop(0.22, 0.17, OLD); loop(0.62, 0.07, GOLD); loop(0.3, 0.16, OLD, -0.05)
+  for (let y = 0.9; y < 21; y += 0.95) for (const x of [0.42, DOOR - 0.42]) if (y < rim(x) - 0.6) k.ball(0.1, GOLD, x, y, F, 'metal', 1, 1, 0.7)
+  // the ring: half of it on each door
+  const X = DOOR - 0.12, Y = 9.6, half = (r: number, t: number, col: string) => k.tube(Array.from({ length: 33 }, (_, i) => { const a = Math.PI / 2 + (i / 32) * Math.PI; return [X + Math.cos(a) * r, Y + Math.sin(a) * r, F] }), t, col, 'metal', 48)
+  half(5.1, 0.2, OLD); half(4.65, 0.07, GOLD); half(3.3, 0.07, GOLD); half(2.9, 0.16, OLD); half(1.25, 0.12, GOLD)
+  for (let i = 0; i < 7; i++) { const a = Math.PI / 2 + ((i + 0.5) / 7) * Math.PI; k.tube(scroll(X + Math.cos(a) * 3.97, Y + Math.sin(a) * 3.97, 0.6, 1.9, 1, a, (u, v) => [u, v, F]), 0.075, GOLD, 'metal', 40) }
+  for (let i = 0; i < 6; i++) { // spear points round the boss
+    const a = Math.PI / 2 + ((i + 0.5) / 6) * Math.PI, at = (r: number, b: number) => [X + Math.cos(a + b) * r, Y + Math.sin(a + b) * r, F]
+    k.tube([at(1.4, 0), at(2.75, 0)], 0.07, GOLD, 'metal', 1)
+    k.tube([at(1.5, -0.16), at(2.0, -0.17), at(2.7, 0)], 0.05, OLD, 'metal', 8); k.tube([at(1.5, 0.16), at(2.0, 0.17), at(2.7, 0)], 0.05, OLD, 'metal', 8)
+  }
+  // sea-grass: a stem with curls to both sides, above the ring and below it
+  for (const [from, to] of [[4.2, 0.9], [15, 20.6]]) {
+    const dir = Math.sign(to - from), sway = (t: number) => 3.5 + Math.sin(t * 3) * 0.7 * dir
+    const y = (t: number) => from + (to - from) * t
+    k.tube(Array.from({ length: 12 }, (_, i) => [sway(i / 11), y(i / 11), F]), 0.1, OLD, 'metal', 24)
+    const n = dir > 0 ? 5 : 3
+    for (let i = 0; i < n; i++) for (const q of [-1, 1] as const) {
+      const t = (i + 0.35 + (q > 0 ? 0.3 : 0)) / n, r = dir > 0 ? 0.72 - i * 0.05 : 0.62, x = sway(t) + q * (r + 0.55), v = y(t) + dir * 0.25
+      if (v + r > rim(Math.max(0.3, x - r)) - 0.9 || x + r > DOOR - 0.7 || x - r < 0.7) continue
+      k.tube([[sway(t), y(t) - dir * 0.3, F], [sway(t) + q * 0.3, y(t) - dir * 0.45, F], ...scroll(x, v, r, 1.9, (q * dir) as 1 | -1, -dir * 1.57, (a, b) => [a, b, F])], 0.07, GOLD, 'metal', 50)
+    }
+  }
+  // the ring to pull it by, twice as high as a submarine
+  k.cyl(0.34, 0.42, 0.3, GOLD, DOOR - 1.15, 5.6, F + 0.1, 'metal', Math.PI / 2, 0, 0, 24)
+  k.torus(0.62, 0.1, GOLD, DOOR - 1.15, 5.0, F + 0.26, 'metal', 0.12, 0, 0, 36)
+}
+
+export function* gate(k: Kit, solids: Solid[], lite = false): Work {
+  // gatehouse: a front, a back, and a high hall between them where the doors swing
+  const gable = [[-W, FLOOR], [-W, EAVES], [0, TOP], [W, EAVES], [W, FLOOR]]
   k.geo(pierced(gable, 1.7), STONE[2], 'stone', 0, 0, -1.7)
   k.geo(pierced(gable, 1.4), STONE[2], 'stone', 0, 0, BACK)
-  k.geo(pierced([[-8.8, FLOOR], [-8.8, 13], [8.8, 13], [8.8, FLOOR]], 5.7), STONE[2], 'stone', 0, 0, BACK + 1.3)
+  const deep = -BACK - 2.9, mid = BACK + 1.3 + deep / 2
+  for (const q of [-1, 1]) k.box(W - 7.6, 24, deep, STONE[2], (q * (W + 6.4)) / 2, FLOOR + 12, mid, 'stone', 0.05)
+  k.box(W * 2 - 1, 1.6, deep, STONE[2], 0, 25.3, mid, 'stone', 0.05)
   front(k, 0, 1)
   front(k, BACK, -1)
   yield
+  const leaf = new Kit()
+  door(leaf)
+  k.at(HALF, FLOOR, -1.75, -AJAR, () => k.twin(leaf))
+  k.at(-HALF, FLOOR, -1.75, AJAR, () => k.take(leaf))
+  for (const q of [-1, 1]) for (const y of [2.4, 8, 13.4]) k.cyl(0.3, 0.3, 1.3, GOLD, q * (HALF - 0.05), y, -1.95, 'metal')
+  yield
   // floor of the passage and the two stairs
-  k.box(12.6, FLOOR, -BACK + 3.6, STONE[1], 0, FLOOR / 2, BACK / 2 + 1, 'stone', 0.05)
+  k.box(17, FLOOR, -BACK + 3.6, STONE[1], 0, FLOOR / 2, BACK / 2 + 1, 'stone', 0.05)
   for (let i = 0; i < 6; i++) {
     const y = FLOOR * (1 - (i + 1) / 7)
-    k.box(12.6 + i * 0.7, y + 0.3, 1.5, MARBLE[i % 2 ? 1 : 2], 0, (y - 0.3) / 2, 3.4 + i * 1.25, 'stone', 0.04)
-    if (i < 4) k.box(12.2, FLOOR * (1 - (i + 1) / 5) + 0.3, 0.9, MARBLE[i % 2 ? 1 : 2], 0, (FLOOR * (1 - (i + 1) / 5) - 0.3) / 2, BACK - 1.1 - i * 0.7, 'stone', 0.04)
+    k.box(17 + i * 0.5, y + 0.3, 1.5, MARBLE[i % 2 ? 1 : 2], 0, (y - 0.3) / 2, 3.4 + i * 1.25, 'stone', 0.04)
+    if (i < 4) k.box(15, FLOOR * (1 - (i + 1) / 5) + 0.3, 0.9, MARBLE[i % 2 ? 1 : 2], 0, (FLOOR * (1 - (i + 1) / 5) - 0.3) / 2, BACK - 1.1 - i * 0.7, 'stone', 0.04)
   }
   yield
   // domes, in tiers
-  k.box(8.4, 5.4, 5.2, STONE[2], 0, 15.2, BACK / 2, 'stone', 0.1)
-  dome(k, 0, 17.6, BACK / 2 - 0.1, 3.5, 3.6)
-  for (const [x, z, r, h, top] of [[-12, -4.6, 2.7, 4, 11.4], [12.2, -5.2, 2.9, 4.6, 14.6], [-18.6, -3, 1.9, 3, 7.2], [18.8, -6, 2.1, 3.4, 9]]) {
+  k.box(11.4, 7, 6, STONE[2], 0, 28.4, BACK / 2, 'stone', 0.1)
+  dome(k, 0, 31.4, BACK / 2 - 0.1, 4.7, 4.8)
+  for (const [x, z, r, h, top] of [[-17.6, -4.6, 3.3, 5, 19.5], [17.8, -5.2, 3.5, 5.8, 23.5], [-25, -3, 2.3, 3.6, 12], [25.4, -6, 2.5, 4, 15]]) {
     const y = floorAt(x, z) - 0.6
     k.cyl(r * 1.02, r * 1.12, top - y, STONE[2], x, (top + y) / 2, z, 'stone', 0, 0, 0, 40)
     for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; k.geo(shaft(r * 0.11, top - y - 0.6, false), STONE[1], 'stone', x + Math.cos(a) * r * 1.08, (top + y) / 2, z + Math.sin(a) * r * 1.08) }
@@ -140,26 +190,27 @@ export function* gate(k: Kit, solids: Solid[]): Work {
     dome(k, x, top, z, r, h)
     solids.push({ x, z, hx: r * 1.1, hz: r * 1.1, top: top + h * 2.6 })
   }
-  for (const q of [-1, 1]) dome(k, q * 8.6, 12.2, -1.6, 0.95, 1.5)
-  for (const x of [-7.2, 7.2]) solids.push({ x, z: BACK / 2, hx: 2.7, hz: 4.9, top: 30 })
-  solids.push({ x: 0, z: BACK / 2, hx: 9.4, hz: 4.9, top: 30, low: 10.2 }, { x: 0, z: BACK / 2 + 1, hx: 6.3, hz: 6, top: FLOOR })
+  for (const q of [-1, 1]) dome(k, q * 12.1, 23.1, -1.6, 1.25, 2)
+  // jambs and open doors; the vault; the floor
+  for (const x of [-8.7, 8.7]) solids.push({ x, z: BACK / 2, hx: 4.5, hz: 5.1, top: 40 })
+  solids.push({ x: 0, z: BACK / 2, hx: W, hz: 5.1, top: 40, low: 21 }, { x: 0, z: BACK / 2 + 1, hx: 8.5, hz: 6.2, top: FLOOR })
 
-  // the two giants, turned in towards whoever is coming up the stair
-  for (const [x, z, face, s, who] of [[-9.4, 10, 0.98, 1.02, oracle], [9.6, 10, -0.92, 1.02, warden]] as const) {
-    k.box(6, 1.5, 6, STONE[2], x, 0.5, z, 'stone', 0.14, 0, face)
-    k.box(5.4, 0.5, 5.4, STONE[0], x, 1.5, z, 'stone', 0.1, 0, face)
-    const own = new Kit()
-    yield* who(own)
-    k.at(x, 1.72, z, face, () => k.take(own, s))
-    solids.push({ x, z, hx: 2.7, hz: 2.7, top: 18 })
+  // one giant on each side, turned in a little towards whoever is coming up the stair
+  const own = new Kit()
+  yield* guardian(own, lite)
+  for (const [x, z, face] of [[13.6, 7.4, -0.3], [-13.6, 7.4, 0.3]] as const) {
+    k.box(8.4, 2, 7.6, STONE[2], x, 0.7, z, 'stone', 0.14, 0, face)
+    k.box(7.6, 0.8, 6.8, STONE[0], x, 2, z, 'stone', 0.1, 0, face)
+    k.at(x, 2.4, z - 0.3, face, () => (x > 0 ? k.twin(own, 1.36) : k.take(own, 1.36)))
+    solids.push({ x, z, hx: 3.6, hz: 3.4, top: 21 })
     const Q = Math.sign(x)
-    for (const [dx, dz, r] of [[3.9, 2.6, 1.7], [4.3, -1.6, 2.1], [2.2, 3.9, 1.2], [-2.9, 3.6, 0.75], [4.9, 5, 1.4], [-3.4, -2.9, 0.6], [6.6, 1.4, 2.4]]) rock(k, x + Q * dx, floorAt(x + Q * dx, z + dz), z + dz, r, 0.8)
-    for (let i = 0; i < 13; i++) { const a = rnd(6.3), d = rnd(3.5, 5.2), X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (Math.abs(X) > 5.6) coral(k, X, floorAt(X, Z) + rnd(0.6), Z, rnd(0.8, 1.7)) }
-    for (let i = 0; i < 6; i++) { const X = x + Q * rnd(2.8, 5.5), Z = z + rnd(-4, 4.5); weed(k, X, floorAt(X, Z), Z, rnd(2.5, 6)) }
+    for (const [dx, dz, r] of [[4.9, 3.2, 1.7], [5.3, -1.6, 2.1], [2.8, 4.9, 1.2], [-3.7, 4.5, 0.75], [5.9, 5.6, 1.4], [-4.2, -3.6, 0.6], [7.6, 1.4, 2.4]]) rock(k, x + Q * dx, floorAt(x + Q * dx, z + dz), z + dz, r, 0.8)
+    for (let i = 0; i < 13; i++) { const a = rnd(6.3), d = rnd(4.9, 6.6), X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (Math.abs(X) > 8.6) coral(k, X, floorAt(X, Z) + rnd(0.6), Z, rnd(0.8, 1.7)) }
+    for (let i = 0; i < 6; i++) { const X = x + Q * rnd(4.4, 7.2), Z = z + rnd(-4, 4.5); weed(k, X, floorAt(X, Z), Z, rnd(2.5, 6)) }
   }
   yield
   // columns that once held a roof over the stair
-  for (const [x, z, h, r, b] of [[-16.4, 15, 25, 1.7, 0], [16.6, 14, 25, 1.7, 0], [-15.6, 3.4, 19, 1.45, 0], [15.8, 2.6, 11, 1.45, 1]]) {
+  for (const [x, z, h, r, b] of [[-22.5, 16, 31, 2, 0], [22.7, 15, 31, 2, 0], [-22.4, 4.4, 24, 1.7, 0], [22.6, 3.6, 13, 1.7, 1]]) {
     giant(k, x, z, h, r, !!b)
     solids.push({ x, z, hx: r * 1.2, hz: r * 1.2, top: b ? 15 : h + 4 })
   }

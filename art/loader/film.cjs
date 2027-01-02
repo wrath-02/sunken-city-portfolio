@@ -1,6 +1,6 @@
 // Films the loader inside the game itself: the submarine sinks from the surface to the gate, and stops where the title screen has it.
 // The last frames are the title screen, so the live city can take over without a jump.
-//   npx vite --port 5199        (the dev server must be running)
+//   npx vite --port 5199        (the dev server must be running; PORT=... if it is on another port)
 //   npm i --no-save puppeteer-core ffmpeg-static
 //   node art/loader/film.cjs wide      node art/loader/film.cjs tall        -> public/loader-*.mp4 and .jpg
 //   TEST=1 ... only saves a few stills to look at;  FRAMES=dir ... keeps the frames there;  ENCODE=1 FRAMES=dir ... only encodes those again
@@ -11,7 +11,8 @@ const kind = process.argv[2] === 'tall' ? 'tall' : 'wide', test = !!process.env.
 const [W, H] = kind === 'tall' ? [864, 1440] : [2048, 960]
 // seconds: the dive, then the wait at the gate, whose last second melts into its first. src/hud/Loader.tsx knows DIVE and BLEND
 const DIVE = 14, HOLD = 12, BLEND = 1, FPS = test ? 5 : 60
-const chrome = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+const mac = process.platform === 'darwin', port = process.env.PORT || 5199
+const chrome = process.env.CHROME || (mac ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'C:/Program Files/Google/Chrome/Application/chrome.exe')
 const dir = process.env.FRAMES || fs.mkdtempSync(path.join(os.tmpdir(), 'dive-')), out = path.join(__dirname, '../../public/loader-' + kind)
 const run = (...args) => new Promise((ok, no) => spawn(ffmpeg, ['-y', '-loglevel', 'error', ...args], { stdio: 'inherit' }).on('exit', (c) => (c ? no(Error('ffmpeg ' + c)) : ok())))
 
@@ -32,7 +33,7 @@ const patch = (js) => {
 })().catch((e) => { console.error(e); process.exit(1) })
 
 async function shoot(t0) {
-  const b = await puppeteer.launch({ executablePath: chrome, headless: 'new', protocolTimeout: 600000, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] })
+  const b = await puppeteer.launch({ executablePath: chrome, headless: 'new', protocolTimeout: 600000, args: ['--enable-gpu', mac ? '--use-angle=metal' : '--use-angle=d3d11', '--ignore-gpu-blocklist'] })
   let saved = 0
   const box = http.createServer((q, r) => {
     for (const k of ['Origin', 'Headers', 'Methods']) r.setHeader('Access-Control-Allow-' + k, '*')
@@ -56,7 +57,7 @@ async function shoot(t0) {
       window.requestAnimationFrame = (f) => (window.__roll ? next.push(f) : real((t) => (window.__roll ? next.push(f) : f(t))))
       window.__step = (t) => { const now = next; next = []; for (const f of now) f(t) }
     })
-    await page.goto('http://localhost:5199/', { waitUntil: 'domcontentloaded' })
+    await page.goto(`http://localhost:${port}/`, { waitUntil: 'domcontentloaded' })
     await page.waitForFunction(() => window.__game?.store.getState().phase === 'title', { timeout: 120000, polling: 100 })
     await page.evaluate(() => { __game.free(); __game.store.getState().set({ live: true }) })
     await page.waitForFunction(() => __game.deep(), { timeout: 60000, polling: 200 })
