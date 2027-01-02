@@ -99,6 +99,7 @@
   "logbook": {
     "title": "Logbook",
     "intro": "Pick a line and the submarine takes you there.",
+    "skills": "Any skill tablet",
     "scanned": "Scanned",
     "notScanned": "Not scanned yet",
     "credits": "Who made the ship, the reef and the fish"

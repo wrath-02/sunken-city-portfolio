@@ -194,5 +194,15 @@ export const MARKS: { zone: ZoneId; at: Vec3; past: number }[] = [
   { zone: 'about', at: [HAB[0], HAB[1] + 9, HAB[2]], past: HAB[2] - 6 },
   { zone: 'contact', at: [BEACON[0], BEACON[1] + 17, BEACON[2]], past: BEACON[2] },
 ]
-export const COUNTED = DISCOVERIES.filter((d) => d.kind !== 'secret' && d.kind !== 'wreck' && !d.hidden)
+
+/** One line of the logbook, done once any of its discoveries is scanned. */
+export interface LogLine { id: string; zone: ZoneId; title: string; any: string[]; hidden?: boolean }
+/** The skills share one line: any tablet will do. K-129 and the creature are not in the book, they are surprises. */
+export const LOG: LogLine[] = [
+  ...(tablets.length ? [{ id: tablets[0].id, zone: 'skills' as const, title: ui.logbook.skills, any: tablets.map((d) => d.id) }] : []),
+  ...DISCOVERIES.filter((d) => d.kind !== 'skill' && d.kind !== 'secret' && d.kind !== 'wreck').map((d) => ({ id: d.id, zone: d.zone, title: d.title, any: [d.id], hidden: d.hidden })),
+]
+export const logged = (l: LogLine, found: string[]) => l.any.some((id) => found.includes(id))
+/** what the logbook lists and counts right now; the last chest joins once it has come up */
+export const logLines = (revealed: boolean) => LOG.filter((l) => !l.hidden || revealed)
 export const byId = (id: string | null) => DISCOVERIES.find((d) => d.id === id) ?? null

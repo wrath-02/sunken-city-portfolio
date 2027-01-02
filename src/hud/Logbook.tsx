@@ -1,13 +1,13 @@
 import { useRef } from 'react'
 import { ui } from '../content'
 import type { Engine } from '../game/engine'
-import { DISCOVERIES, ZONES } from '../game/layout'
+import { ZONES, logLines, logged } from '../game/layout'
 import { useGame } from '../game/store'
 import { useFocus } from './focus'
 
 const T = ui.logbook
 
-/** Everything in the city as a plain list. Any line takes you straight there. */
+/** Everything in the city as a plain list, the same lines the counter counts. Any line takes you straight there. */
 export default function Logbook({ engine }: { engine: Engine }) {
   const { logbook, found, revealed, set } = useGame()
   const box = useRef<HTMLElement>(null)
@@ -23,11 +23,11 @@ export default function Logbook({ engine }: { engine: Engine }) {
           <section key={z.id}>
             <h3>{z.holds}</h3>
             <ul>
-              {DISCOVERIES.filter((d) => d.zone === z.id && (!d.hidden || revealed) && ((d.kind !== 'secret' && d.kind !== 'wreck') || found.includes(d.id))).map((d) => (
-                <li key={d.id}>
-                  <button disabled={d.kind === 'secret' || d.kind === 'wreck'} onClick={() => engine.visit(d.id)}>
-                    <i className={found.includes(d.id) ? 'on' : ''} aria-label={found.includes(d.id) ? T.scanned : T.notScanned} role="img" />
-                    {d.title}
+              {logLines(revealed).filter((l) => l.zone === z.id).map((l) => (
+                <li key={l.id}>
+                  <button onClick={() => engine.visit(l.id)}>
+                    <i className={logged(l, found) ? 'on' : ''} aria-label={logged(l, found) ? T.scanned : T.notScanned} role="img" />
+                    {l.title}
                   </button>
                 </li>
               ))}
